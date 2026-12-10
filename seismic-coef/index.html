@@ -50,6 +50,9 @@ label.f{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
 select,input[type=text],input[type=number]{width:100%;padding:8px 10px;border:1.5px solid var(--hard);border-radius:8px;background:var(--field);color:var(--ink);font:14px var(--sans)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .row3{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+.addrrow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+.cands{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;align-items:center;font-size:12.5px;color:var(--sub)}.cands[hidden]{display:none}
+.cands button{border:1px solid var(--hard);background:transparent;color:var(--ink);border-radius:999px;padding:3px 10px;font:500 12.5px var(--sans);cursor:pointer}.cands button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
 .kv dt{color:var(--sub)}.kv dd{margin:0;font-family:var(--mono)}
 .big{display:flex;gap:0;border:1px solid var(--hard);border-radius:10px;overflow:hidden;margin:6px 0 4px}
@@ -110,7 +113,12 @@ footer li{margin:3px 0}
       <div class="unit">등치선 값 단위: %g (예: 14 = 0.14g)</div>
       <div class="hint" id="hint">지도를 눌러 과업 위치를 찍으세요 · 끌어서 이동 · 휠로 확대</div>
     </div>
-    <div class="row3" style="margin-top:10px">
+    <div class="addrrow" style="margin-top:10px">
+      <div><label class="f" for="addr">주소 (읍면동까지, 예: 대전 유성구 온천2동 · 평창군 대관령면)</label><input id="addr" type="text" autocomplete="off" enterkeyhint="search" placeholder="예: 경남 거창군 거창읍"></div>
+      <button class="btn fill" id="addrgo">주소로 찾기</button>
+    </div>
+    <div class="cands" id="addrres" hidden></div>
+    <div class="row3">
       <div><label class="f" for="lat">위도 (°N)</label><input id="lat" type="text" inputmode="decimal" placeholder="예: 36.3504"></div>
       <div><label class="f" for="lon">경도 (°E)</label><input id="lon" type="text" inputmode="decimal" placeholder="예: 127.3845"></div>
       <button class="btn fill" id="goXY">좌표로 찍기</button>
@@ -248,6 +256,7 @@ footer li{margin:3px 0}
     <li>KDS 11 90 00 비탈면 내진설계기준: 내진등급(1.6.2), 최소 내진성능목표(표 1.6-1), 설계지반운동 결정(1.6.6), 기준안전율 FS &gt; 1.1(표 4.2-1).</li>
     <li>국가지진위험지도: 소방방재청 공고 제2013-179호(2013.12.13) 붙임 지도를 이 도구에서 벡터화했습니다. 원본은 흑백 스캔이라 등치선 위치 오차가 수 km 있을 수 있습니다. 주요 15개 시 청사 위치에서 보간값이 원본 판독값과 ±0.01g 안에서 일치함을 확인했습니다. 최종 설계 전에는 원본 지도와 대조하세요.</li>
     <li>행정구역 경계: 통계청 센서스용 행정구역경계(2013), <a href="https://github.com/southkorea/southkorea-maps">southkorea-maps</a> 단순화본. 북한·주변국 육지와 북한 도 경계: <a href="https://www.naturalearthdata.com/">Natural Earth</a>(퍼블릭 도메인) 1:10m.</li>
+    <li>주소 찾기: 통계청 SGIS 행정동 경계(공공누리 제1유형)를 가공한 <a href="https://github.com/vuski/admdongkor">vuski/admdongkor</a>(CC BY 4.0, 2026-10-01판)에서 읍면동 대표점을 계산해 이 페이지 안에서 찾습니다(입력한 주소는 밖으로 나가지 않음). "번지까지 찾기"를 누를 때만 <a href="https://nominatim.openstreetmap.org/">OpenStreetMap Nominatim</a>에 주소를 보냅니다.</li>
     <li>kh = 0.5 × amax/g 관행: SoilWorks Analysis Reference 4.4.2 정적지진하중.</li>
   </ul>
   <p><a href="/">엔지니어의 작업대</a>의 다른 도구 · 설명과 사용 예시는 <a href="https://gaianote.tistory.com">블로그</a>에서 볼 수 있습니다.</p>
@@ -327,7 +336,7 @@ function draw(){if(!C)return;const d=window.devicePixelRatio||1;render(ctx,cv.wi
 let drag=null;
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,lon:st.view.lon,lat:st.view.lat,moved:false}});
 cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){const d=window.devicePixelRatio||1;st.view.lon=drag.lon-dx*d/(COS*st.view.s*d);st.view.lat=drag.lat+dy*d/(st.view.s*d);draw()}});
-cv.addEventListener('pointerup',e=>{if(drag&&!drag.moved){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;const pr=makeProj(st.view,cv.width,cv.height);const [lon,lat]=pr.inv((e.clientX-r.left)*d,(e.clientY-r.top)*d);setSite(lon,lat)}drag=null});
+cv.addEventListener('pointerup',e=>{if(drag&&!drag.moved){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;const pr=makeProj(st.view,cv.width,cv.height);const [lon,lat]=pr.inv((e.clientX-r.left)*d,(e.clientY-r.top)*d);st.addr=null;setSite(lon,lat)}drag=null});
 cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;const pr=makeProj(st.view,cv.width,cv.height);const mx=(e.clientX-r.left)*d,my=(e.clientY-r.top)*d;const [lon,lat]=pr.inv(mx,my);const f=Math.exp(-e.deltaY*0.0015);zoomAt(lon,lat,f)},{passive:false});
 function zoomAt(lon,lat,f){const s0=st.view.s,s1=Math.max(30,Math.min(2400,s0*f));const r=s1/s0;st.view.lon=lon+(st.view.lon-lon)/r;st.view.lat=lat+(st.view.lat-lat)/r;st.view.s=s1;draw()}
 $('zin').onclick=()=>zoomAt(st.view.lon,st.view.lat,1.5);$('zout').onclick=()=>zoomAt(st.view.lon,st.view.lat,1/1.5);
@@ -336,7 +345,64 @@ $('fitAll').onclick=fitAll;
 document.querySelectorAll('#rpSeg button').forEach(b=>b.onclick=()=>{st.rp=+b.dataset.rp;document.querySelectorAll('#rpSeg button').forEach(x=>x.classList.toggle('on',x===b));draw()});
 $('grade').onchange=()=>{const rp=+$('grade').value;st.rp=rp;document.querySelectorAll('#rpSeg button').forEach(x=>x.classList.toggle('on',+x.dataset.rp===rp));compute();draw()};
 ['method','site','ratio','digits','siteDesc'].forEach(id=>$(id).addEventListener('input',compute));
-$('goXY').onclick=()=>{const la=parseFloat($('lat').value),lo=parseFloat($('lon').value);if(!(la>32.5&&la<39&&lo>124&&lo<131.5)){alert('위도 32.5~39, 경도 124~131.5 범위의 십진수 좌표를 넣으세요.');return}setSite(lo,la,true)};
+/* ---- 주소로 위치 찾기 (읍면동 대표점 색인, 서버 전송 없음) + 선택: OpenStreetMap 번지 검색 ---- */
+const ADDR=(()=>{
+  const SIDO_AL={'서울':'서울특별시','서울시':'서울특별시','부산':'부산광역시','부산시':'부산광역시','대구':'대구광역시','대구시':'대구광역시','인천':'인천광역시','인천시':'인천광역시',
+    '광주':'전남광주통합특별시','광주광역시':'전남광주통합특별시','전남':'전남광주통합특별시','전라남도':'전남광주통합특별시','대전':'대전광역시','대전시':'대전광역시','울산':'울산광역시','울산시':'울산광역시',
+    '세종':'세종특별자치시','세종시':'세종특별자치시','경기':'경기도','강원':'강원특별자치도','강원도':'강원특별자치도','충북':'충청북도','충남':'충청남도','전북':'전북특별자치도','전라북도':'전북특별자치도',
+    '경북':'경상북도','경남':'경상남도','제주':'제주특별자치도','제주도':'제주특별자치도'};
+  let IDX=null,PRE=null;
+  /* 끝말 종류: 같은 종류끼리만 어간 비교(거창읍≠거창군, 중앙리≠중앙동). 읍↔면, 시↔군은 승격·개편 때문에 같은 종류로 본다 */
+  const SUF=[[/(특별자치시|특별자치도|통합특별시|특별시|광역시|도)$/,'D'],[/[\d·.,]*(동|가)$/,'N'],[/(읍|면)$/,'E'],[/리$/,'R'],[/구$/,'G'],[/(시|군)$/,'S']];
+  const split=s=>{for(const [re,k] of SUF){const m=s.match(re);if(m&&m.index>=2)return [s.slice(0,m.index),k]}return [s,'']};
+  /* 토큰 t 가 이름 n 에 맞는 정도: 같음 3 > 어간 같음 2 > 앞부분 일치 1 */
+  const hit=(t,n)=>{if(t===n)return 3;const [a,ka]=split(t),[b,kb]=split(n);if(a.length>=2&&a===b){if(!ka||ka===kb)return 2;if(ka+kb==='EN'||ka+kb==='NE')return 1}if(!split(t)[1]&&t.length>=2&&n.startsWith(t))return 1;return 0};
+  async function load(url){if(IDX)return IDX;const r=await fetch(url);if(!r.ok)throw new Error('주소 색인을 불러오지 못했습니다 ('+r.status+')');IDX=await r.json();
+    const cnt={};IDX.sgg.forEach(([si])=>cnt[si]=(cnt[si]||0)+1);
+    PRE=IDX.sgg.map(([si,n])=>({si,sido:IDX.sido[si],parts:n.split(' '),full:n.replace(/ /g,''),only:cnt[si]===1}));return IDX}
+  function tokens(q){return q.replace(/[(),\[\]]/g,' ').split(/\s+/).filter(Boolean)}
+  /* 결과: [{label, lat, lon, level:'emd'|'sgg', score}] 점수 순(같으면 시군구 먼저) */
+  function search(q){
+    if(!IDX)return [];const T=tokens(q);if(!T.length)return [];
+    const sdHit=T.map(t=>{const al=SIDO_AL[t];return IDX.sido.map(s=>al?(al===s?3:0):hit(t,s)>=2?3:0)});
+    const isSd=sdHit.map(r=>r.some(Boolean));
+    const G=PRE.map(g=>{let sc=0,sg=false,sd=false;const used=new Set();
+      T.forEach((t,k)=>{const h=Math.max(hit(t,g.full),...g.parts.map(p=>hit(t,p)));const d=sdHit[k][g.si];
+        if(h>=d&&h){sc+=h;sg=true;used.add(k)}else if(d){sc+=1;sd=true;used.add(k)}else if(isSd[k]){sc-=2;used.add(k)}});
+      return {sc,sg,sd,used,ok:sg||(sd&&g.only)}});
+    const out=[];
+    IDX.sgg.forEach(([si,n,la,lo],gi)=>{if(G[gi].ok)out.push({label:`${IDX.sido[si]} ${n}`,lat:la,lon:lo,level:'sgg',score:G[gi].sc+(G[gi].sg?0:2)})});
+    IDX.emd.forEach(([gi,n,la,lo])=>{const g=G[gi];let best=0;
+      T.forEach((t,k)=>{if(!g.used.has(k))best=Math.max(best,hit(t,n))});
+      if(best)out.push({label:`${PRE[gi].sido} ${IDX.sgg[gi][1]} ${n}`,lat:la,lon:lo,level:'emd',score:best+g.sc})});
+    return out.sort((a,b)=>b.score-a.score||(a.level==='sgg'?-1:1)-(b.level==='sgg'?-1:1)).slice(0,8)}
+  /* 번지·도로명 등 읍면동보다 자세한 말이 남았는지 */
+  function hasDetail(q,r){const T=tokens(q);return T.some(t=>/\d/.test(t)||/(로|길|리)$/.test(t))}
+  /* OpenStreetMap Nominatim: 사용자가 버튼을 눌렀을 때만, 1회 요청 */
+  async function osm(q){const u='https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=kr&limit=5&accept-language=ko&q='+encodeURIComponent(q);
+    const r=await fetch(u,{headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('OpenStreetMap 검색 실패 ('+r.status+')');
+    return (await r.json()).map(x=>({label:x.display_name.split(', ').reverse().filter(s=>!/^(대한민국|\d{5})$/.test(s)).join(' '),lat:+(+x.lat).toFixed(5),lon:+(+x.lon).toFixed(5),level:'osm'}))}
+  return {load,search,hasDetail,osm,get src(){return IDX&&IDX.src}}
+})();
+const escA=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function addrPlace(r,list){st.addr=r.level==='sgg'?null:r.label;setSite(r.lon,r.lat,true);st.view.s=Math.max(st.view.s,r.level==='sgg'?700:1100);draw();
+  if(list)document.querySelectorAll('#addrres button[data-k]').forEach(b=>b.setAttribute('aria-pressed',String(list[+b.dataset.k]===r)))}
+function addrShow(list,q,note){const box=$('addrres');box.hidden=false;
+  box.innerHTML=(note?`<span>${note}</span>`:'')+(list.length>1?'<span>후보:</span>'+list.map((r,k)=>`<button type="button" data-k="${k}" aria-pressed="${k===0}">${escA(r.label)}</button>`).join(''):'')+
+    (ADDR.hasDetail(q)&&!list.some(r=>r.level==='osm')?'<button type="button" id="addrosm" title="입력한 주소를 OpenStreetMap(nominatim.openstreetmap.org)에 보내 번지·도로명까지 찾습니다">번지까지 찾기 (OpenStreetMap)</button>':'');
+  box.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>addrPlace(list[+b.dataset.k],list));
+  const o=$('addrosm');if(o)o.onclick=async()=>{o.disabled=true;o.textContent='찾는 중…';
+    try{const r=await ADDR.osm(q);if(!r.length){o.textContent='OpenStreetMap에서도 못 찾았습니다';return}addrPlace(r[0],r);addrShow(r,q,'OpenStreetMap 결과에 찍었습니다. 실제 위치와 다르면 지도를 눌러 바로잡으세요.')}
+    catch(e){o.textContent='OpenStreetMap 연결 실패';o.title=e.message}}}
+async function addrGo(){const q=$('addr').value.trim();if(!q)return;
+  try{await ADDR.load('data/addr_emd.json')}catch(e){addrShow([],q,escA(e.message));return}
+  const list=ADDR.search(q);
+  if(!list.length){addrShow([],q,'읍면동이나 시군구 이름을 찾지 못했습니다. 예: "평창군 대관령면", "거창읍".');return}
+  addrPlace(list[0],list);
+  const tie=list[1]&&list[1].score===list[0].score&&list[1].level===list[0].level;
+  addrShow(list,q,tie?'같은 이름이 여러 곳 있어 첫 후보에 찍었습니다. 아래에서 맞는 곳을 고르세요.':list[0].level==='sgg'?'시군구 대표점에 찍었습니다. 읍면동까지 넣거나 지도를 눌러 바로잡으세요.':'읍면동 대표점에 찍었습니다(실제 위치와 수 km 차이 날 수 있음). 지도를 눌러 바로잡을 수 있습니다.')}
+$('addrgo').onclick=addrGo;$('addr').addEventListener('keydown',e=>{if(e.key==='Enter')addrGo()});
+$('goXY').onclick=()=>{const la=parseFloat($('lat').value),lo=parseFloat($('lon').value);if(!(la>32.5&&la<39&&lo>124&&lo<131.5)){alert('위도 32.5~39, 경도 124~131.5 범위의 십진수 좌표를 넣으세요.');return}st.addr=null;setSite(lo,la,true)};
 $('sggSel').onchange=()=>{const f=SGG.find(x=>x.code===$('sggSel').value);if(!f)return;let sx=0,sy=0,n=0,big=f.r.reduce((a,r)=>r.length>a.length?r:a,[]);big.forEach(p=>{sx+=p[0];sy+=p[1];n++});st.view.lon=sx/n;st.view.lat=sy/n;st.view.s=Math.max(st.view.s,700);draw()};
 
 function setSite(lon,lat,center){
@@ -357,7 +423,7 @@ function compute(){
   if(!st.site){return}
   const f=st.site.f,zone=zoneOf(f),Z=zone?ZONE_Z[zone]:null,zt=zone==='I'?'Ⅰ':'Ⅱ';
   const place=f?`${sidoOf(f.code)} ${f.name}`:'행정구역 밖(해상)';
-  $('siteKv').innerHTML=`<dt>위치</dt><dd>${place}</dd><dt>좌표</dt><dd>${st.site.lat.toFixed(5)}°N, ${st.site.lon.toFixed(5)}°E</dd><dt>지진구역</dt><dd>${zone?('구역 '+zt+' (Z = '+Z.toFixed(2)+'g)'):'판정 불가 — 육상 위치를 찍으세요'}</dd>`;
+  $('siteKv').innerHTML=`<dt>위치</dt><dd>${place}</dd>${st.addr?`<dt>주소 찾기</dt><dd>${escA(st.addr)} 부근</dd>`:''}<dt>좌표</dt><dd>${st.site.lat.toFixed(5)}°N, ${st.site.lon.toFixed(5)}°E</dd><dt>지진구역</dt><dd>${zone?('구역 '+zt+' (Z = '+Z.toFixed(2)+'g)'):'판정 불가 — 육상 위치를 찍으세요'}</dd>`;
   const method=$('method').value;
   const pick=(zi,Sm)=>method==='zone'?zi:method==='max'?(zi!=null?Math.max(zi,Sm):Sm):(zi!=null?Math.max(Sm,0.8*zi):Sm);
   const nearTxt=r=>r.v1==null?`${G2(r.v0)} (한쪽만)`:`${G2(Math.min(r.v0,r.v1))} ~ ${G2(Math.max(r.v0,r.v1))}`;
