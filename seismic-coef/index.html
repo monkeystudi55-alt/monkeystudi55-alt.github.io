@@ -84,6 +84,7 @@ table.gt td{text-align:left;font-size:12.5px}table.gt td:nth-child(-n+2){text-al
 footer{max-width:1280px;margin:0 auto;padding:0 20px 40px;font-size:13px;color:var(--sub)}
 footer li{margin:3px 0}
 @media (prefers-color-scheme:dark){.warn{background:#f5ff80;color:#000;border-color:#000}}
+.fachart{position:relative;margin:8px 0 0}.fachart svg{display:block;width:100%;height:auto}.fatip{position:absolute;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--hard);border-radius:6px;padding:3px 8px;font:500 12px var(--mono);white-space:nowrap;display:none}
 </style>
 </head>
 <body>
@@ -228,6 +229,8 @@ footer li{margin:3px 0}
     <div id="warnBox"></div>
     <h3>지반증폭계수 Fa (KDS 17 10 00 표 4.2-8)</h3>
     <table id="faTable"><thead><tr><th>지반</th><th>S≤0.1</th><th>S=0.2</th><th>S=0.3</th><th>보간 Fa</th></tr></thead><tbody></tbody></table>
+    <div id="faChart" class="fachart" aria-label="지반증폭계수 직선보간 그래프"></div>
+    <div class="exp" style="margin-top:6px"><button class="btn" id="expFa">그래프 PNG 저장(삽도)</button></div>
     <p class="note">S가 표의 중간값이면 직선보간, 0.1 이하는 0.1 열, 0.3 이상은 0.3 열 값을 씁니다. S1(암반)은 증폭 없이 1.0으로 둡니다(깎기부 보통암 노두는 S를 그대로 쓸 수 있음, KDS 11 90 00 1.6.6(3)).</p>
   </div>
 
@@ -365,6 +368,7 @@ function compute(){
   const site=$('site').value,ratio=parseFloat($('ratio').value),okSite=site&&site!=='S6';
   const fa=S!=null&&okSite?faOf(site,S):null,faZ=zi!=null&&okSite?faOf(site,zi):null,faM=okSite?faOf(site,Sm):null;
   $('faTable').querySelector('tbody').innerHTML=['S2','S3','S4','S5'].map(s=>`<tr class="${s===site?'sel':''}"><td>${s}</td><td>${FA[s][0]}</td><td>${FA[s][1]}</td><td>${FA[s][2]}</td><td>${s===site&&fa!=null?fa.toFixed(3):''}</td></tr>`).join('')+`<tr class="${site==='S1'?'sel':''}"><td>S1</td><td colspan="3">증폭 없음 (암반)</td><td>${site==='S1'?'1.000':''}</td></tr>`;
+  drawFa(okSite?site:null,S,fa);
   const amax=fa!=null?S*fa:null,kh=amax!=null&&ratio>=0?ratio*amax:null;
   $('outS').textContent=fx(S,n);$('outA').textContent=fx(amax,n);$('outK').textContent=fx(kh,n);
   // side-by-side table in the sample report's layout
@@ -471,6 +475,59 @@ function figure(rp,mode){
   return g;
 }
 function save(g,name){g.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)},'image/png')}
+
+// ---- Fa 직선보간 그래프 (화면·삽도 공용 SVG)
+const FA_X=[0.1,0.2,0.3];
+function faSvg(site,S,fa,dark,forExport){
+  const C=dark?{bg:'#111111',ink:'#fafafa',sub:'#b3b3b3',grid:'#333333',faint:'#5a5a5a',hi:'#ff6a3d'}:{bg:'#ffffff',ink:'#000000',sub:'#5f5f5f',grid:'#e3e3e3',faint:'#b8b8b8',hi:'#e0001b'};
+  const W=640,H=forExport?420:380,ml=58,mr=74,mt=forExport?44:18,mb=50;
+  const xmax=Math.max(0.4,S!=null?Math.ceil((S+0.03)*20)/20:0),ymin=0.9,ymax=1.9;
+  const X=s=>ml+(s/xmax)*(W-ml-mr),Y=f=>mt+(ymax-f)/(ymax-ymin)*(H-mt-mb);
+  const F='font-family="Pretendard,\'Apple SD Gothic Neo\',\'Malgun Gothic\',sans-serif"';
+  let g=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" ${F}><rect width="${W}" height="${H}" fill="${C.bg}"/>`;
+  if(forExport)g+=`<text x="${ml}" y="26" font-size="17" font-weight="700" fill="${C.ink}">지반증폭계수 Fa 직선보간 (KDS 17 10 00 표 4.2-8)</text>`;
+  for(let s=0;s<=xmax+1e-9;s+=0.05){const x=X(s);g+=`<line x1="${x}" y1="${mt}" x2="${x}" y2="${H-mb}" stroke="${C.grid}" stroke-width="1"/>`;if(Math.round(s*100)%10===0)g+=`<text x="${x}" y="${H-mb+18}" font-size="12" text-anchor="middle" fill="${C.sub}">${s.toFixed(1)}</text>`}
+  for(let f=1.0;f<=ymax+1e-9;f+=0.1){const y=Y(f);g+=`<line x1="${ml}" y1="${y}" x2="${W-mr}" y2="${y}" stroke="${C.grid}" stroke-width="1"/><text x="${ml-8}" y="${y+4}" font-size="12" text-anchor="end" fill="${C.sub}">${f.toFixed(1)}</text>`}
+  g+=`<line x1="${ml}" y1="${H-mb}" x2="${W-mr}" y2="${H-mb}" stroke="${C.ink}" stroke-width="1.2"/><line x1="${ml}" y1="${mt}" x2="${ml}" y2="${H-mb}" stroke="${C.ink}" stroke-width="1.2"/>`;
+  g+=`<text x="${(ml+W-mr)/2}" y="${H-12}" font-size="13" text-anchor="middle" fill="${C.ink}">유효수평지반가속도 S (g)</text><text transform="translate(16 ${(mt+H-mb)/2}) rotate(-90)" font-size="13" text-anchor="middle" fill="${C.ink}">지반증폭계수 Fa</text>`;
+  const sites=['S2','S3','S4','S5'],order=sites.filter(s=>s!==site).concat(sites.includes(site)?[site]:[]);
+  const ends=[];
+  for(const s of order){const t=FA[s],on=s===site,col=on?C.hi:C.faint,sw=on?2.5:1.5;
+    const pts=[[0,t[0]],[0.1,t[0]],[0.2,t[1]],[0.3,t[2]],[xmax,t[2]]];
+    g+=`<polyline points="${pts.slice(1,4).map(p=>X(p[0])+','+Y(p[1])).join(' ')}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+    g+=`<polyline points="${[pts[0],pts[1]].map(p=>X(p[0])+','+Y(p[1])).join(' ')}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-dasharray="2 4" stroke-linecap="round"/><polyline points="${[pts[3],pts[4]].map(p=>X(p[0])+','+Y(p[1])).join(' ')}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-dasharray="2 4" stroke-linecap="round"/>`;
+    FA_X.forEach((x,i)=>{g+=`<circle cx="${X(x)}" cy="${Y(t[i])}" r="${on?5:3.5}" fill="${col}" stroke="${C.bg}" stroke-width="2"/>`;if(on)g+=`<text x="${X(x)}" y="${Y(t[i])-10}" font-size="12" font-weight="700" text-anchor="middle" fill="${C.ink}">${t[i].toFixed(1)}</text>`});
+    ends.push({s,y:Y(t[2]),on});}
+  // 끝 값이 같은 지반은 라벨 하나로 묶기
+  const grp={};ends.forEach(e=>{const k=e.y.toFixed(1);(grp[k]=grp[k]||{y:e.y,on:[],off:[]})[e.on?'on':'off'].push(e.s)});
+  Object.values(grp).forEach(q=>{const on=q.on.length>0,txt=q.on.concat(q.off).sort().join('·');g+=`<text x="${W-mr+6}" y="${q.y+4}" font-size="13" font-weight="${on?700:400}" fill="${on?C.ink:C.sub}">${txt}</text>`});
+  if(site==='S1'){g+=`<line x1="${ml}" y1="${Y(1)}" x2="${W-mr}" y2="${Y(1)}" stroke="${C.hi}" stroke-width="2.5"/><text x="${W-mr+6}" y="${Y(1)+4}" font-size="13" font-weight="700" fill="${C.ink}">S1</text>`}
+  if(S!=null&&fa!=null){const sx=X(Math.min(S,xmax)),fy=Y(fa);
+    g+=`<line x1="${sx}" y1="${H-mb}" x2="${sx}" y2="${fy}" stroke="${C.ink}" stroke-width="1.5" stroke-dasharray="6 4"/><line x1="${sx}" y1="${fy}" x2="${ml}" y2="${fy}" stroke="${C.ink}" stroke-width="1.5" stroke-dasharray="6 4"/>`;
+    g+=`<circle cx="${sx}" cy="${fy}" r="6" fill="${C.bg}" stroke="${C.ink}" stroke-width="2.5"/>`;
+    g+=`<rect x="${sx-34}" y="${H-mb-22}" width="68" height="18" rx="4" fill="${C.bg}" stroke="${C.ink}"/><text x="${sx}" y="${H-mb-9}" font-size="12" font-weight="700" text-anchor="middle" fill="${C.ink}">S=${S.toFixed(3)}</text>`;
+    g+=`<rect x="${ml+4}" y="${fy-22}" width="84" height="18" rx="4" fill="${C.bg}" stroke="${C.ink}"/><text x="${ml+46}" y="${fy-9}" font-size="12" font-weight="700" text-anchor="middle" fill="${C.ink}">Fa=${fa.toFixed(3)}</text>`;
+    if(site&&site!=='S1'&&S>0.1&&S<0.3){const i=S<=0.2?0:1,t=FA[site],x0=FA_X[i],x1=FA_X[i+1];
+      const eq=`Fa = ${t[i].toFixed(1)} + (${t[i+1].toFixed(1)} − ${t[i].toFixed(1)}) × (${S.toFixed(3)} − ${x0.toFixed(1)}) / ${(x1-x0).toFixed(1)} = ${fa.toFixed(3)}`;
+      g+=`<text x="${W-mr}" y="${mt+16}" font-size="13" text-anchor="end" fill="${C.ink}">${eq}</text>`}
+    else if(site&&site!=='S1'){g+=`<text x="${W-mr}" y="${mt+16}" font-size="13" text-anchor="end" fill="${C.ink}">${S<=0.1?'S ≤ 0.1 → 0.1 열 값':'S ≥ 0.3 → 0.3 열 값'} Fa = ${fa.toFixed(3)}</text>`}
+  }
+  if(forExport)g+=`<text x="${W-mr}" y="${H-12}" font-size="11" text-anchor="end" fill="${C.sub}">점선: 표 범위 밖은 끝 열 값 유지</text>`;
+  return g+'</svg>';
+}
+let faState={site:null,S:null,fa:null};
+function drawFa(site,S,fa){faState={site,S,fa};const dark=matchMedia('(prefers-color-scheme: dark)').matches;
+  const box=$('faChart');box.innerHTML=faSvg(site,S,fa,dark,false)+'<div class="fatip"></div>';
+  const svg=box.querySelector('svg'),tip=box.querySelector('.fatip');
+  svg.onpointermove=e=>{if(!site||!FA[site]){tip.style.display='none';return}const r=svg.getBoundingClientRect(),k=640/r.width,x=(e.clientX-r.left)*k;
+    const xmax=Math.max(0.4,S!=null?Math.ceil((S+0.03)*20)/20:0),s=(x-58)/(640-58-74)*xmax;if(s<0||s>xmax){tip.style.display='none';return}
+    tip.style.display='block';tip.textContent=`S=${s.toFixed(3)}g → Fa=${faOf(site,s).toFixed(3)}`;tip.style.left=Math.min(r.width-170,(e.clientX-r.left)+12)+'px';tip.style.top=((e.clientY-r.top)-30)+'px'};
+  svg.onpointerleave=()=>tip.style.display='none';}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>drawFa(faState.site,faState.S,faState.fa));
+$('expFa').onclick=()=>{const s=faSvg(faState.site,faState.S,faState.fa,false,true);const img=new Image();
+  img.onload=()=>{const k=3,c=document.createElement('canvas');c.width=640*k;c.height=420*k;const x=c.getContext('2d');x.scale(k,k);x.drawImage(img,0,0);save(c,`지반증폭계수_Fa_보간_${faState.site||'전체'}${faState.S!=null?'_S'+faState.S.toFixed(3):''}.png`)};
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)};
+drawFa(null,null,null);
 const fname=(rp,mode)=>`지진위험지도_${rp}년_${mode==='all'?'전국':mode==='view'?'화면':'주변'}_${st.site.lat.toFixed(3)}_${st.site.lon.toFixed(3)}.png`;
 $('expNear').onclick=()=>save(figure(st.rp,'near'),fname(st.rp,'near'));
 $('expAll').onclick=()=>save(figure(st.rp,'all'),fname(st.rp,'all'));
