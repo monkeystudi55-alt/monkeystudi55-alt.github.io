@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>비탈면 지진계수 산정 | 국가지진위험지도 위치 보간·보고서 삽도</title>
+<meta name="description" content="과업 위치를 찍으면 국가지진위험지도(2013) 인접 등치선을 붉게 표시하고 유효수평지반가속도 S를 보간합니다. KDS 17 10 00·KDS 11 90 00 기준 지진구역계수 검토, 지반증폭계수 Fa 보간, 수평지진계수 kh 산정, 보고서 삽도 PNG와 문구를 만듭니다.">
+<link rel="canonical" href="https://monkeystudi55-alt.github.io/seismic-coef/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="비탈면 지진계수 산정 | 국가지진위험지도 위치 보간">
+<meta property="og:description" content="위치를 찍으면 인접 등치선 강조, S 보간, Fa·kh 산정, 보고서 삽도까지.">
+<meta property="og:url" content="https://monkeystudi55-alt.github.io/seismic-coef/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fafafa;--ink:#000;--sub:#5f5f5f;--line:#e0e0e0;--panel:#f1f1f1;--orange:#ff5b29;--hl:#f5ff80;--red:#e0001b;
+--sans:"Geist","Noto Sans KR",system-ui,sans-serif;--mono:"Geist Mono","Noto Sans KR",ui-monospace,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans)}
+body{background-image:linear-gradient(rgba(0,0,0,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.045) 1px,transparent 1px);background-size:24px 24px}
+a{color:inherit}
+.top{border-bottom:1px solid #000;background:var(--bg)}
+.top .in{max-width:1280px;margin:0 auto;padding:10px 20px;display:flex;gap:16px;align-items:center;font-size:14px}
+.top a{text-decoration:none}.top b{font-weight:600}
+header.hero{max-width:1280px;margin:0 auto;padding:28px 20px 8px}
+.eyebrow{font:500 13px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--sub)}
+h1{font-size:34px;line-height:1.15;letter-spacing:-.03em;margin:6px 0 8px;color:var(--orange);font-weight:700}
+.lead{max-width:860px;margin:0;color:#222}
+main{max-width:1280px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr);gap:24px}
+@media(max-width:960px){main{grid-template-columns:1fr}}
+.card{background:var(--bg);border:1px solid #000;border-radius:12px;box-shadow:5px 5px 0 #000;padding:16px 18px}
+.card+.card{margin-top:22px}
+h2{font-size:18px;letter-spacing:-.02em;margin:0 0 10px;font-weight:600}
+h3{font-size:15px;margin:14px 0 6px;font-weight:600}
+.mapwrap{position:relative}
+#map{display:block;width:100%;height:640px;border:1px solid #000;border-radius:8px;background:#e8eef2;touch-action:none;cursor:crosshair}
+@media(max-width:960px){#map{height:460px}}
+.mapbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.seg{display:inline-flex;border:1.5px solid #000;border-radius:999px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:6px 12px;font:600 13px var(--sans);cursor:pointer}
+.seg button.on{background:#000;color:#fafafa}
+.btn{border:1.5px solid #000;background:transparent;border-radius:999px;padding:6px 14px;font:600 13px var(--sans);cursor:pointer}
+.btn.fill{background:#000;color:#fafafa}
+.btn:disabled{opacity:.4;cursor:default}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:34px;height:34px;border:1.5px solid #000;border-radius:8px;background:#fafafa;font:700 18px var(--mono);cursor:pointer}
+.hint{position:absolute;left:10px;bottom:10px;background:rgba(250,250,250,.92);border:1px solid #000;border-radius:6px;padding:4px 8px;font-size:12px}
+label.f{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
+select,input[type=text],input[type=number]{width:100%;padding:8px 10px;border:1.5px solid #000;border-radius:8px;background:#fafafa;font:14px var(--sans)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row3{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+.kv dt{color:var(--sub)}.kv dd{margin:0;font-family:var(--mono)}
+.big{display:flex;gap:0;border:1px solid #000;border-radius:10px;overflow:hidden;margin:6px 0 4px}
+.big>div{flex:1;padding:10px 12px;border-right:1px solid #000}.big>div:last-child{border-right:0}
+.big b{display:block;font:700 28px var(--mono);letter-spacing:-.02em;color:var(--orange)}
+.big span{font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.04em}
+.steps{font-size:14px;margin:8px 0 0;padding-left:20px}
+.steps li{margin:4px 0}
+.steps code,.mono{font-family:var(--mono)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid #000;padding:4px 6px;text-align:center}
+th{background:var(--panel);font-weight:600}
+tr.sel td{background:var(--hl)}
+.note{font-size:12.5px;color:var(--sub)}
+.warn{background:var(--hl);border:1px solid #000;border-radius:8px;padding:8px 10px;font-size:13px;margin:8px 0}
+textarea{width:100%;min-height:150px;padding:10px;border:1.5px solid #000;border-radius:8px;font:13.5px/1.6 var(--sans);background:#fafafa}
+.exp{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+footer{max-width:1280px;margin:0 auto;padding:0 20px 40px;font-size:13px;color:var(--sub)}
+footer li{margin:3px 0}
+</style>
+</head>
+<body>
+<div class="top"><div class="in"><a href="/"><b>엔지니어의 작업대</b></a><span>/</span><span>비탈면 지진계수 산정</span></div></div>
+<header class="hero">
+  <div class="eyebrow">KDS 17 10 00 · KDS 11 90 00 · 국가지진위험지도(2013)</div>
+  <h1>비탈면 지진계수 산정</h1>
+  <p class="lead">지도에서 과업 위치를 찍으면 국가지진위험지도의 인접 등치선 두 개를 붉게 표시하고, 그 사이를 거리비로 보간해 유효수평지반가속도 S를 구합니다. 지진구역계수 하한(80%) 검토, 지반증폭계수 Fa 보간, 수평지진계수 kh까지 계산하고 보고서 삽도(PNG)와 문구를 만듭니다. 모든 계산은 브라우저 안에서만 이뤄집니다.</p>
+</header>
+<main>
+<section>
+  <div class="card">
+    <div class="mapbar">
+      <div class="seg" id="rpSeg">
+        <button data-rp="500">500년</button><button data-rp="1000" class="on">1,000년</button><button data-rp="2400">2,400년</button>
+      </div>
+      <select id="sggSel" style="width:auto;flex:1;min-width:180px"><option value="">시군구로 이동…</option></select>
+      <button class="btn" id="fitAll">전국 보기</button>
+    </div>
+    <div class="mapwrap">
+      <canvas id="map"></canvas>
+      <div class="zoom"><button id="zin" title="확대">+</button><button id="zout" title="축소">−</button></div>
+      <div class="hint" id="hint">지도를 눌러 과업 위치를 찍으세요 · 끌어서 이동 · 휠로 확대</div>
+    </div>
+    <div class="row3" style="margin-top:10px">
+      <div><label class="f" for="lat">위도 (°N)</label><input id="lat" type="text" inputmode="decimal" placeholder="예: 36.3504"></div>
+      <div><label class="f" for="lon">경도 (°E)</label><input id="lon" type="text" inputmode="decimal" placeholder="예: 127.3845"></div>
+      <button class="btn fill" id="goXY">좌표로 찍기</button>
+    </div>
+    <h3>보고서 삽도 내려받기</h3>
+    <div class="exp">
+      <button class="btn fill" id="expNear" disabled>주변 확대 PNG</button>
+      <button class="btn" id="expAll" disabled>전국 PNG</button>
+      <button class="btn" id="expView" disabled>지금 화면 PNG</button>
+      <button class="btn" id="expSet" disabled>500·1,000·2,400년 3장</button>
+    </div>
+    <p class="note">삽도에는 선택한 재현주기 지도, 인접 등치선(붉은색), 과업 위치, 보간값, 축척, 방위, 출처가 들어갑니다.</p>
+  </div>
+
+  <div class="card">
+    <h2>재현주기별 보간값</h2>
+    <table id="rpTable"><thead><tr><th>평균재현주기</th><th>인접 등치선</th><th>지도 보간 S</th><th>Z×I</th><th>80% 하한</th><th>적용 S</th></tr></thead><tbody><tr><td colspan="6">위치를 찍으면 표시됩니다.</td></tr></tbody></table>
+    <p class="note">지도 값은 보통암 노두 기준 유효수평지반가속도입니다(KDS 11 90 00 1.6.6(2)). 등치선 단위는 %g입니다.</p>
+  </div>
+</section>
+
+<section>
+  <div class="card">
+    <h2>입력</h2>
+    <dl class="kv" id="siteKv"><dt>위치</dt><dd>—</dd></dl>
+    <label class="f" for="grade">비탈면 내진등급 (KDS 11 90 00 1.6.2)</label>
+    <select id="grade">
+      <option value="2400">내진특등급 — 붕괴방지 2,400년</option>
+      <option value="1000" selected>내진Ⅰ등급 — 붕괴방지 1,000년</option>
+      <option value="500">내진Ⅱ등급 — 붕괴방지 500년</option>
+    </select>
+    <label class="f" for="method">유효수평지반가속도 S 결정 방법 (KDS 11 90 00 1.6.6)</label>
+    <select id="method">
+      <option value="map" selected>국가지진위험지도 보간 (Z×I의 80% 하한 적용)</option>
+      <option value="zone">지진구역계수 Z × 위험도계수 I</option>
+    </select>
+    <label class="f" for="site">지반종류 (KDS 17 10 00 표 4.2-4)</label>
+    <select id="site">
+      <option value="">지반종류를 고르세요</option>
+      <option value="S1">S1 암반 지반 — 기반암 깊이 1 m 미만</option>
+      <option value="S2">S2 얕고 단단한 지반 — 1~20 m, Vs,soil ≥ 260 m/s</option>
+      <option value="S3">S3 얕고 연약한 지반 — 1~20 m, Vs,soil &lt; 260 m/s</option>
+      <option value="S4">S4 깊고 단단한 지반 — 20 m 초과, Vs,soil ≥ 180 m/s</option>
+      <option value="S5">S5 깊고 연약한 지반 — 20 m 초과, Vs,soil &lt; 180 m/s</option>
+      <option value="S6">S6 부지 고유 특성평가·지반응답해석 필요</option>
+    </select>
+    <div class="row2">
+      <div><label class="f" for="ratio">지진계수 비율 (kh = 비율 × amax/g)</label><input id="ratio" type="number" step="0.05" min="0" max="1" value="0.5"></div>
+      <div><label class="f" for="digits">표시 자릿수</label><select id="digits"><option value="3" selected>소수 셋째 자리</option><option value="2">소수 둘째 자리</option></select></div>
+    </div>
+    <p class="note">비율 0.5는 실무 관행(예: SoilWorks Analysis Reference 4.4.2 정적지진하중, "지표면 최대수평가속도의 50%")입니다. KDS 11 90 00 본문에는 이 비율이 정해져 있지 않으니 발주처·과업지침을 확인하세요.</p>
+  </div>
+
+  <div class="card">
+    <h2>결과</h2>
+    <div class="big">
+      <div><b id="outS">—</b><span>S (g)</span></div>
+      <div><b id="outA">—</b><span>amax (g)</span></div>
+      <div><b id="outK">—</b><span>kh</span></div>
+    </div>
+    <ol class="steps" id="steps"><li>위치를 찍고 지반종류를 고르면 계산 과정이 표시됩니다.</li></ol>
+    <div id="warnBox"></div>
+    <h3>지반증폭계수 Fa (KDS 17 10 00 표 4.2-8)</h3>
+    <table id="faTable"><thead><tr><th>지반</th><th>S≤0.1</th><th>S=0.2</th><th>S=0.3</th><th>보간 Fa</th></tr></thead><tbody></tbody></table>
+    <p class="note">S가 표의 중간값이면 직선보간, 0.1 이하는 0.1 열, 0.3 이상은 0.3 열 값을 씁니다. S1(암반)은 증폭 없이 1.0으로 둡니다(깎기부 보통암 노두는 S를 그대로 쓸 수 있음, KDS 11 90 00 1.6.6(3)).</p>
+  </div>
+
+  <div class="card">
+    <h2>보고서 문구</h2>
+    <textarea id="report" readonly>위치를 찍고 지반종류를 고르면 문구가 만들어집니다.</textarea>
+    <div class="exp"><button class="btn fill" id="copyRep" disabled>문구 복사</button></div>
+  </div>
+</section>
+</main>
+<footer>
+  <h3>근거와 출처</h3>
+  <ul>
+    <li>KDS 17 10 00 내진설계 일반: 지진구역(표 4.2-1), 지진구역계수 Z(표 4.2-2: Ⅰ 0.11, Ⅱ 0.07), 위험도계수 I(표 4.2-3), 지반분류(표 4.2-4), 지반증폭계수(표 4.2-8), 위험지도 사용 시 행정구역 값의 80% 하한(4.2.1.4(4)).</li>
+    <li>KDS 11 90 00 비탈면 내진설계기준: 내진등급(1.6.2), 최소 내진성능목표(표 1.6-1), 설계지반운동 결정(1.6.6), 기준안전율 FS &gt; 1.1(표 4.2-1).</li>
+    <li>국가지진위험지도: 소방방재청 공고 제2013-179호(2013.12.13) 붙임 지도를 이 도구에서 벡터화했습니다. 원본은 흑백 스캔이라 등치선 위치 오차가 수 km 있을 수 있습니다. 주요 15개 시 청사 위치에서 보간값이 원본 판독값과 ±0.01g 안에서 일치함을 확인했습니다. 최종 설계 전에는 원본 지도와 대조하세요.</li>
+    <li>행정구역 경계: 통계청 센서스용 행정구역경계(2013), <a href="https://github.com/southkorea/southkorea-maps">southkorea-maps</a> 단순화본.</li>
+    <li>kh = 0.5 × amax/g 관행: SoilWorks Analysis Reference 4.4.2 정적지진하중.</li>
+  </ul>
+  <p><a href="/">엔지니어의 작업대</a>의 다른 도구 · 설명과 사용 예시는 <a href="https://gaianote.tistory.com">블로그</a>에서 볼 수 있습니다.</p>
+</footer>
+
+<script>
+(()=>{
+'use strict';
+const COS=Math.cos(36*Math.PI/180), KM=111.0;
+const ZONE_Z={I:0.11,II:0.07};
+const RISK={50:0.40,100:0.57,200:0.73,500:1.0,1000:1.4,2400:2.0,4800:2.6};
+const FA={S2:[1.4,1.4,1.3],S3:[1.7,1.5,1.3],S4:[1.6,1.4,1.2],S5:[1.8,1.3,1.3]};
+const GANGWON_N=['홍천','철원','화천','횡성','평창','양구','인제','고성','양양','춘천','속초'];
+const RP_LIST=[500,1000,2400];
+const GRADE_NAME={2400:'내진특등급',1000:'내진Ⅰ등급',500:'내진Ⅱ등급'};
+const $=id=>document.getElementById(id);
+let C=null,SIDO=null,SGG=null;
+const st={rp:1000,site:null,view:{lon:127.8,lat:36.0,s:110},res:{}};
+
+// ---------- geometry ----------
+const P=(lon,lat)=>[(lon-127.5)*COS*KM,(lat-36)*KM]; // km plane
+function nearestOnLine(c,q){let best=1e18,bp=null,bi=0;for(let i=0;i<c.length-1;i++){const a=P(c[i][0],c[i][1]),b=P(c[i+1][0],c[i+1][1]);const abx=b[0]-a[0],aby=b[1]-a[1];const L=abx*abx+aby*aby||1e-12;let t=((q[0]-a[0])*abx+(q[1]-a[1])*aby)/L;t=Math.max(0,Math.min(1,t));const x=a[0]+abx*t,y=a[1]+aby*t,d=Math.hypot(x-q[0],y-q[1]);if(d<best){best=d;bp=[x,y];bi=i}}return{d:best,p:bp,i:bi}}
+function interp(rp,lon,lat){
+  const q=P(lon,lat),best={};
+  C[rp].forEach((f,idx)=>{const r=nearestOnLine(f.c,q);if(!(f.v in best)||r.d<best[f.v].d)best[f.v]={d:r.d,p:r.p,idx}});
+  const vs=Object.keys(best).map(Number);let v0=vs[0];vs.forEach(v=>{if(best[v].d<best[v0].d)v0=v});
+  const b0=best[v0];const u0=[(b0.p[0]-q[0])/(b0.d||1e-9),(b0.p[1]-q[1])/(b0.d||1e-9)];
+  let pick=null;[v0-1,v0+1].forEach(v1=>{const b=best[v1];if(!b)return;const u1=[(b.p[0]-q[0])/(b.d||1e-9),(b.p[1]-q[1])/(b.d||1e-9)];if(u0[0]*u1[0]+u0[1]*u1[1]<0.3&&(!pick||b.d<pick.d))pick={v:v1,...b}});
+  if(!pick)return{S:v0/100,v0,v1:null,d0:b0.d,d1:null,idx:[b0.idx]};
+  const S=(v0+(pick.v-v0)*b0.d/(b0.d+pick.d))/100;
+  return{S,v0,v1:pick.v,d0:b0.d,d1:pick.d,idx:[b0.idx,pick.idx]};
+}
+function inRing(x,y,r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const xi=r[i][0],yi=r[i][1],xj=r[j][0],yj=r[j][1];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c}return c}
+function findSgg(lon,lat){for(const f of SGG){let c=false;for(const r of f.r)if(inRing(lon,lat,r))c=!c;if(c)return f}return null}
+function sidoOf(code){const s=SIDO.find(x=>x.code===code.slice(0,2));return s?s.name:''}
+function zoneOf(f){if(!f)return null;const sc=f.code.slice(0,2);if(sc==='39')return'II';if(sc==='32'){const n=f.name.replace(/(시|군)$/,'');return GANGWON_N.includes(n)?'II':'I'}return'I'}
+function faOf(site,S){if(site==='S1')return 1.0;const t=FA[site];if(!t)return null;if(S<=0.1)return t[0];if(S>=0.3)return t[2];if(S<=0.2)return t[0]+(t[1]-t[0])*(S-0.1)/0.1;return t[1]+(t[2]-t[1])*(S-0.2)/0.1}
+
+// ---------- map drawing ----------
+const cv=$('map'),ctx=cv.getContext('2d');
+function sizeCanvas(){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);draw()}
+function makeProj(view,W,H){const k=view.s;return{f:(lon,lat)=>[W/2+(lon-view.lon)*COS*k,H/2-(lat-view.lat)*k],inv:(x,y)=>[view.lon+(x-W/2)/(COS*k),view.lat-(y-H/2)/k],k}}
+function pathRings(g,pr,rings){for(const r of rings){r.forEach((p,i)=>{const [x,y]=pr.f(p[0],p[1]);i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath()}}
+function labelLine(g,pr,c,txt,every,col,font,W,H){
+  let acc=every*0.45;for(let i=0;i<c.length-1;i++){const a=pr.f(c[i][0],c[i][1]),b=pr.f(c[i+1][0],c[i+1][1]);const L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(acc+L>=every){const t=(every-acc)/L;const x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;acc=-L*(1-t);if(x<20||y<20||x>W-20||y>H-20)continue;let ang=Math.atan2(b[1]-a[1],b[0]-a[0]);if(ang>Math.PI/2)ang-=Math.PI;if(ang<-Math.PI/2)ang+=Math.PI;g.save();g.translate(x,y);g.rotate(ang);g.font=font;g.textAlign='center';g.textBaseline='middle';g.lineWidth=parseFloat(font.split(' ')[1])*0.5;g.lineJoin='round';g.strokeStyle='rgba(250,250,250,.95)';g.strokeText(txt,0,0);g.fillStyle=col;g.fillText(txt,0,0);g.restore()}else acc+=L}
+}
+function render(g,W,H,view,rp,opt){
+  const pr=makeProj(view,W,H),u=opt.u||1;
+  g.save();g.fillStyle='#e8eef2';g.fillRect(0,0,W,H);
+  // land
+  g.beginPath();SIDO.forEach(s=>pathRings(g,pr,s.r));g.fillStyle='#fafafa';g.fill('evenodd');
+  // sgg boundaries
+  g.beginPath();SGG.forEach(s=>pathRings(g,pr,s.r));g.strokeStyle='#d2d2d2';g.lineWidth=0.6*u;g.stroke();
+  g.beginPath();SIDO.forEach(s=>pathRings(g,pr,s.r));g.strokeStyle='#7d7d7d';g.lineWidth=1.1*u;g.stroke();
+  const res=st.site?st.res[rp]:null,hi=res?res.idx:[];
+  // contours
+  C[rp].forEach((f,i)=>{if(hi.includes(i))return;g.beginPath();f.c.forEach((p,j)=>{const [x,y]=pr.f(p[0],p[1]);j?g.lineTo(x,y):g.moveTo(x,y)});g.strokeStyle='#3b3b3b';g.lineWidth=1.3*u;g.stroke()});
+  C[rp].forEach((f,i)=>{if(hi.includes(i))return;labelLine(g,pr,f.c,String(f.v),260*u,'#3b3b3b',`600 ${12*u}px "Geist Mono","Noto Sans KR",monospace`,W,H)});
+  hi.forEach(i=>{const f=C[rp][i];g.beginPath();f.c.forEach((p,j)=>{const [x,y]=pr.f(p[0],p[1]);j?g.lineTo(x,y):g.moveTo(x,y)});g.strokeStyle='#e0001b';g.lineWidth=3*u;g.stroke()});
+  hi.forEach(i=>{const f=C[rp][i];labelLine(g,pr,f.c,f.v+'%g',200*u,'#e0001b',`700 ${13.5*u}px "Geist Mono","Noto Sans KR",monospace`,W,H)});
+  // site
+  if(st.site){const [x,y]=pr.f(st.site.lon,st.site.lat);
+    if(res){res.idx.forEach(i=>{const r=nearestOnLine(C[rp][i].c,P(st.site.lon,st.site.lat));const lon=127.5+r.p[0]/(COS*KM),lat=36+r.p[1]/KM;const [px,py]=pr.f(lon,lat);g.setLineDash([5*u,4*u]);g.beginPath();g.moveTo(x,y);g.lineTo(px,py);g.strokeStyle='#e0001b';g.lineWidth=1.2*u;g.stroke();g.setLineDash([])})}
+    g.beginPath();g.arc(x,y,7*u,0,7);g.fillStyle='#000';g.fill();g.beginPath();g.arc(x,y,3*u,0,7);g.fillStyle='#ff5b29';g.fill();
+    g.beginPath();g.arc(x,y,12*u,0,7);g.strokeStyle='#000';g.lineWidth=1.5*u;g.stroke();
+  }
+  g.restore();
+  return pr;
+}
+function draw(){if(!C)return;const d=window.devicePixelRatio||1;render(ctx,cv.width,cv.height,st.view,st.rp,{u:d})}
+
+// ---------- interaction ----------
+let drag=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,lon:st.view.lon,lat:st.view.lat,moved:false}});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){const d=window.devicePixelRatio||1;st.view.lon=drag.lon-dx*d/(COS*st.view.s*d);st.view.lat=drag.lat+dy*d/(st.view.s*d);draw()}});
+cv.addEventListener('pointerup',e=>{if(drag&&!drag.moved){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;const pr=makeProj(st.view,cv.width,cv.height);const [lon,lat]=pr.inv((e.clientX-r.left)*d,(e.clientY-r.top)*d);setSite(lon,lat)}drag=null});
+cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;const pr=makeProj(st.view,cv.width,cv.height);const mx=(e.clientX-r.left)*d,my=(e.clientY-r.top)*d;const [lon,lat]=pr.inv(mx,my);const f=Math.exp(-e.deltaY*0.0015);zoomAt(lon,lat,f)},{passive:false});
+function zoomAt(lon,lat,f){const s0=st.view.s,s1=Math.max(60,Math.min(2400,s0*f));const r=s1/s0;st.view.lon=lon+(st.view.lon-lon)/r;st.view.lat=lat+(st.view.lat-lat)/r;st.view.s=s1;draw()}
+$('zin').onclick=()=>zoomAt(st.view.lon,st.view.lat,1.5);$('zout').onclick=()=>zoomAt(st.view.lon,st.view.lat,1/1.5);
+function fitAll(){const r=cv.getBoundingClientRect();st.view={lon:127.75,lat:35.95,s:Math.min(r.width/(5.6*COS),r.height/5.9)*(window.devicePixelRatio||1)/(window.devicePixelRatio||1)};draw()}
+$('fitAll').onclick=fitAll;
+document.querySelectorAll('#rpSeg button').forEach(b=>b.onclick=()=>{st.rp=+b.dataset.rp;document.querySelectorAll('#rpSeg button').forEach(x=>x.classList.toggle('on',x===b));draw()});
+$('grade').onchange=()=>{const rp=+$('grade').value;st.rp=rp;document.querySelectorAll('#rpSeg button').forEach(x=>x.classList.toggle('on',+x.dataset.rp===rp));compute();draw()};
+['method','site','ratio','digits'].forEach(id=>$(id).addEventListener('input',compute));
+$('goXY').onclick=()=>{const la=parseFloat($('lat').value),lo=parseFloat($('lon').value);if(!(la>32.5&&la<39&&lo>124&&lo<131.5)){alert('위도 32.5~39, 경도 124~131.5 범위의 십진수 좌표를 넣으세요.');return}setSite(lo,la,true)};
+$('sggSel').onchange=()=>{const f=SGG.find(x=>x.code===$('sggSel').value);if(!f)return;let sx=0,sy=0,n=0,big=f.r.reduce((a,r)=>r.length>a.length?r:a,[]);big.forEach(p=>{sx+=p[0];sy+=p[1];n++});st.view.lon=sx/n;st.view.lat=sy/n;st.view.s=Math.max(st.view.s,700);draw()};
+
+function setSite(lon,lat,center){
+  st.site={lon,lat,f:findSgg(lon,lat)};
+  RP_LIST.forEach(rp=>st.res[rp]=interp(rp,lon,lat));
+  $('lat').value=lat.toFixed(5);$('lon').value=lon.toFixed(5);
+  if(center){st.view.lon=lon;st.view.lat=lat;st.view.s=Math.max(st.view.s,500)}
+  $('hint').textContent='다시 누르면 위치가 바뀝니다 · 끌어서 이동 · 휠로 확대';
+  ['expNear','expAll','expView','expSet'].forEach(id=>$(id).disabled=false);
+  compute();draw();
+}
+
+// ---------- compute ----------
+const fx=(v,n)=>v==null||isNaN(v)?'—':v.toFixed(n);
+function compute(){
+  const n=+$('digits').value;
+  if(!st.site){return}
+  const f=st.site.f,zone=zoneOf(f),Z=zone?ZONE_Z[zone]:null;
+  const place=f?`${sidoOf(f.code)} ${f.name}`:'행정구역 밖(해상)';
+  $('siteKv').innerHTML=`<dt>위치</dt><dd>${place}</dd><dt>좌표</dt><dd>${st.site.lat.toFixed(5)}°N, ${st.site.lon.toFixed(5)}°E</dd><dt>지진구역</dt><dd>${zone?('구역 '+(zone==='I'?'Ⅰ':'Ⅱ')+' (Z = '+Z.toFixed(2)+'g)'):'판정 불가 — 육상 위치를 찍으세요'}</dd>`;
+  // table for 3 RPs
+  const rows=RP_LIST.map(rp=>{const r=st.res[rp],zi=Z?Z*RISK[rp]:null,lim=zi?0.8*zi:null;const Sm=r.S;const app=$('method').value==='zone'?zi:(lim!=null?Math.max(Sm,lim):Sm);
+    const near=r.v1==null?`${r.v0}%g (한쪽만)`:`${Math.min(r.v0,r.v1)}–${Math.max(r.v0,r.v1)}%g`;
+    return `<tr class="${rp===+$('grade').value?'sel':''}"><td>${rp.toLocaleString()}년</td><td>${near}</td><td>${fx(Sm,n)}</td><td>${zi?fx(zi,3):'—'}</td><td>${lim?fx(lim,3):'—'}</td><td><b>${fx(app,n)}</b></td></tr>`});
+  $('rpTable').querySelector('tbody').innerHTML=rows.join('');
+  const rp=+$('grade').value,r=st.res[rp],I=RISK[rp],zi=Z?Z*I:null,lim=zi?0.8*zi:null,method=$('method').value;
+  let S,how;
+  if(method==='zone'){S=zi;how=zi?`S = Z × I = ${Z.toFixed(2)} × ${I} = ${fx(zi,3)}g`:'지진구역 판정 불가'}
+  else{const floor=lim!=null&&r.S<lim;S=lim!=null?Math.max(r.S,lim):r.S;how=floor?`지도 보간값 ${fx(r.S,n)}g가 Z×I의 80%(${fx(lim,3)}g)보다 작아 S = ${fx(lim,3)}g 적용`:`지도 보간값 ${fx(r.S,n)}g ≥ Z×I의 80%(${lim!=null?fx(lim,3):'—'}g) → S = ${fx(r.S,n)}g`}
+  const site=$('site').value,ratio=parseFloat($('ratio').value);
+  // Fa table
+  const fa=S!=null&&site&&site!=='S6'?faOf(site,S):null;
+  $('faTable').querySelector('tbody').innerHTML=['S2','S3','S4','S5'].map(s=>`<tr class="${s===site?'sel':''}"><td>${s}</td><td>${FA[s][0]}</td><td>${FA[s][1]}</td><td>${FA[s][2]}</td><td>${s===site&&fa!=null?fa.toFixed(3):''}</td></tr>`).join('')+`<tr class="${site==='S1'?'sel':''}"><td>S1</td><td colspan="3">증폭 없음 (암반)</td><td>${site==='S1'?'1.000':''}</td></tr>`;
+  const amax=fa!=null?S*fa:null,kh=amax!=null&&ratio>=0?ratio*amax:null;
+  $('outS').textContent=fx(S,n);$('outA').textContent=fx(amax,n);$('outK').textContent=fx(kh,n);
+  const ip=r.v1==null?`인접 등치선이 한쪽(${r.v0}%g)뿐이라 그 값을 적용`:`인접 등치선 ${r.v0}%g(거리 ${r.d0.toFixed(1)} km)와 ${r.v1}%g(거리 ${r.d1.toFixed(1)} km)를 거리비로 보간: ${r.v0} + (${r.v1} − ${r.v0}) × ${r.d0.toFixed(1)}/(${r.d0.toFixed(1)}+${r.d1.toFixed(1)}) = ${(r.S*100).toFixed(2)}%g`;
+  const steps=[`${GRADE_NAME[rp]} → 붕괴방지수준 평균재현주기 ${rp.toLocaleString()}년, 위험도계수 I = ${I} (KDS 17 10 00 표 4.2-3)`,
+    method==='map'?ip:`지진구역 ${zone==='I'?'Ⅰ':'Ⅱ'}, Z = ${Z?Z.toFixed(2):'—'}g`, how];
+  if(site==='S6')steps.push('S6 지반은 부지 고유 특성평가와 지반응답해석으로 정해야 해 이 도구로 Fa를 정하지 않습니다.');
+  else if(!site)steps.push('지반종류를 고르면 Fa와 kh를 계산합니다.');
+  else{steps.push(site==='S1'?'S1 암반: Fa = 1.0 (증폭 없음)':`${site} 지반, S = ${fx(S,3)}g에서 Fa 직선보간 = ${fa.toFixed(3)}`);steps.push(`amax/g = S × Fa = ${fx(S,3)} × ${fa.toFixed(3)} = ${fx(amax,n)}`);steps.push(`kh = ${ratio} × amax/g = ${fx(kh,n)}`)}
+  $('steps').innerHTML=steps.map(s=>`<li>${s}</li>`).join('');
+  let w='';if(!f)w+='<div class="warn">찍은 위치가 행정구역 경계 밖(해상)입니다. 지진구역 판정과 80% 하한 검토를 할 수 없습니다.</div>';
+  if(r.v1==null)w+='<div class="warn">이 위치는 가장 안쪽(또는 바깥쪽) 등치선 너머라 보간할 짝이 없습니다. 가장 가까운 등치선 값을 적용했습니다.</div>';
+  if(S!=null&&S>0.3&&site&&site!=='S1'&&site!=='S6')w+='<div class="warn">S가 0.3g를 넘어 표 4.2-8의 S=0.3 열 값을 적용했습니다.</div>';
+  $('warnBox').innerHTML=w;
+  // report
+  if(site&&site!=='S6'&&kh!=null&&f){
+    const zt=zone==='I'?'Ⅰ':'Ⅱ';
+    let t=`과업 위치(${sidoOf(f.code)} ${f.name}, 북위 ${st.site.lat.toFixed(4)}°, 동경 ${st.site.lon.toFixed(4)}°)는 KDS 17 10 00 표 4.2-1에 따라 지진구역 ${zt}(지진구역계수 Z = ${Z.toFixed(2)}g)에 해당한다. 대상 비탈면은 ${GRADE_NAME[rp]}으로, KDS 11 90 00 표 1.6-1에 따라 붕괴방지수준 평균재현주기 ${rp.toLocaleString()}년 설계지진(위험도계수 I = ${I})을 적용한다. `;
+    if(method==='map'){t+=r.v1==null?`국가지진위험지도(소방방재청 공고 제2013-179호)의 재현주기 ${rp.toLocaleString()}년 지도에서 과업 위치에 가장 가까운 등치선 값은 ${r.v0}%g이며, `:`국가지진위험지도(소방방재청 공고 제2013-179호)의 재현주기 ${rp.toLocaleString()}년 지도에서 과업 위치는 ${Math.min(r.v0,r.v1)}%g와 ${Math.max(r.v0,r.v1)}%g 등치선 사이에 있으며, 두 등치선까지의 거리비로 보간한 유효수평지반가속도는 ${fx(r.S,n)}g이다. `;
+      t+=r.S>=lim?`이는 지진구역계수에 의한 값(Z × I = ${fx(zi,3)}g)의 80%(${fx(lim,3)}g) 이상이므로 S = ${fx(S,n)}g를 적용한다. `:`이는 지진구역계수에 의한 값(Z × I = ${fx(zi,3)}g)의 80%(${fx(lim,3)}g)보다 작으므로 KDS 17 10 00 4.2.1.4(4)에 따라 S = ${fx(S,n)}g를 적용한다. `}
+    else t+=`유효수평지반가속도는 행정구역에 의한 방법으로 S = Z × I = ${Z.toFixed(2)} × ${I} = ${fx(S,n)}g를 적용한다. `;
+    t+=site==='S1'?`대상 지반은 S1(암반 지반)으로 지반 증폭을 고려하지 않아 지표면 최대수평가속도는 amax = ${fx(amax,n)}g이다. `:`대상 지반은 ${site} 지반으로, KDS 17 10 00 표 4.2-8의 단주기지반증폭계수를 S에 대해 직선보간한 Fa = ${fa.toFixed(3)}를 적용하면 지표면 최대수평가속도는 amax = S × Fa = ${fx(amax,n)}g이다. `;
+    t+=`유사정적해석의 수평지진계수는 지표면 최대수평가속도의 ${Math.round(ratio*100)}%를 적용하여 kh = ${ratio} × ${fx(amax,n)} = ${fx(kh,n)}로 한다. 지진 시 기준안전율은 FS > 1.1이다(KDS 11 90 00 표 4.2-1).`;
+    $('report').value=t;$('copyRep').disabled=false;
+  }else{$('report').value=!f?'육상 위치를 찍어야 문구가 만들어집니다.':'지반종류를 고르면 문구가 만들어집니다.';$('copyRep').disabled=true}
+}
+$('copyRep').onclick=async()=>{try{await navigator.clipboard.writeText($('report').value);$('copyRep').textContent='복사됨'}catch(e){$('report').select();document.execCommand('copy');$('copyRep').textContent='복사됨'}setTimeout(()=>$('copyRep').textContent='문구 복사',1500)};
+
+// ---------- figure export ----------
+function figure(rp,mode){
+  const W=1600,H=1500,u=2,mapH=1220,top=110;
+  const g=document.createElement('canvas');g.width=W;g.height=H;const x=g.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  let view;
+  if(mode==='all')view={lon:127.75,lat:35.95,s:Math.min((W-80)/(5.6*COS),mapH/5.9)};
+  else if(mode==='view'){const d=window.devicePixelRatio||1;const r=cv.width/d,h=cv.height/d;view={lon:st.view.lon,lat:st.view.lat,s:st.view.s/d*Math.min((W-80)/r,mapH/h)}}
+  else{view={lon:st.site.lon,lat:st.site.lat,s:Math.min((W-80)/(1.6/COS*COS*1.0)/COS/1.0,mapH/1.25)};view.s=mapH/1.3}
+  // map region
+  x.save();x.translate(40,top);x.beginPath();x.rect(0,0,W-80,mapH);x.clip();
+  const pr=render(x,W-80,mapH,view,rp,{u});
+  x.restore();
+  x.strokeStyle='#000';x.lineWidth=2;x.strokeRect(40,top,W-80,mapH);
+  const res=st.res[rp];
+  // title
+  x.fillStyle='#000';x.font='700 40px "Noto Sans KR",sans-serif';x.textBaseline='top';
+  x.fillText(`국가지진위험지도 (평균재현주기 ${rp.toLocaleString()}년)`,40,30);
+  x.font='400 24px "Noto Sans KR",sans-serif';x.fillStyle='#444';x.textAlign='right';
+  x.fillText('단위: %g',W-40,44);x.textAlign='left';
+  // legend box
+  const lw=660,lh=212,lx=mode==='all'?W-60-lw:60,ly=top+mapH-lh-20;
+  x.fillStyle='rgba(255,255,255,.95)';x.fillRect(lx,ly,lw,lh);x.strokeStyle='#000';x.lineWidth=1.5;x.strokeRect(lx,ly,lw,lh);
+  x.font='500 24px "Noto Sans KR",sans-serif';x.textBaseline='middle';
+  x.beginPath();x.arc(lx+30,ly+34,11,0,7);x.fillStyle='#000';x.fill();x.beginPath();x.arc(lx+30,ly+34,5,0,7);x.fillStyle='#ff5b29';x.fill();
+  x.fillStyle='#000';x.fillText(`과업 위치  ${st.site.lat.toFixed(4)}°N, ${st.site.lon.toFixed(4)}°E${st.site.f?'  ('+sidoOf(st.site.f.code)+' '+st.site.f.name+')':''}`,lx+55,ly+34);
+  x.strokeStyle='#e0001b';x.lineWidth=5;x.beginPath();x.moveTo(lx+12,ly+78);x.lineTo(lx+48,ly+78);x.stroke();
+  x.fillText(res.v1==null?`인접 등치선  ${res.v0}%g (가장 가까운 등치선)`:`인접 등치선  ${Math.min(res.v0,res.v1)}%g · ${Math.max(res.v0,res.v1)}%g`,lx+55,ly+78);
+  x.strokeStyle='#3b3b3b';x.lineWidth=2.5;x.beginPath();x.moveTo(lx+12,ly+122);x.lineTo(lx+48,ly+122);x.stroke();
+  x.fillText('기타 등치선 (%g)',lx+55,ly+122);
+  x.font='700 28px "Geist Mono","Noto Sans KR",monospace';x.fillStyle='#e0001b';
+  x.fillText(res.v1==null?`S = ${(res.S).toFixed(3)} g (등치선 값)`:`보간 S = ${(res.S).toFixed(3)} g`,lx+16,ly+172);
+  // north arrow
+  const nx=W-110,ny=top+60;x.fillStyle='#000';x.beginPath();x.moveTo(nx,ny-30);x.lineTo(nx-16,ny+18);x.lineTo(nx,ny+8);x.lineTo(nx+16,ny+18);x.closePath();x.fill();
+  x.font='700 26px "Geist","Noto Sans KR",sans-serif';x.textAlign='center';x.textBaseline='bottom';x.fillText('N',nx,ny-34);
+  // scale bar
+  const kmPx=view.s/KM;const cands=[5,10,20,25,50,100,200];let km=cands[0];cands.forEach(c=>{if(c*kmPx<=320)km=c});
+  const sx=mode==='all'?W-80-km*kmPx:W-80-km*kmPx,sy=mode==='all'?top+mapH-260:top+mapH-50;x.fillStyle='#fff';x.fillRect(sx-16,sy-46,km*kmPx+40,70);
+  x.fillStyle='#000';x.fillRect(sx,sy,km*kmPx/2,10);x.strokeStyle='#000';x.lineWidth=2;x.strokeRect(sx,sy,km*kmPx,10);
+  x.font='500 22px "Geist Mono","Noto Sans KR",monospace';x.textBaseline='bottom';x.textAlign='left';x.fillText('0',sx-4,sy-4);x.textAlign='right';x.fillText(km+' km',sx+km*kmPx+6,sy-4);x.textAlign='left';
+  // source
+  x.font='400 20px "Noto Sans KR",sans-serif';x.fillStyle='#333';x.textBaseline='top';
+  x.fillText('출처: 소방방재청 공고 제2013-179호 국가지진위험지도(벡터화, 위치 오차 수 km 가능), 행정경계 통계청(2013)',40,top+mapH+16);
+  x.fillText('인접 등치선까지의 거리비로 보간 · 보통암 노두 기준 유효수평지반가속도',40,top+mapH+46);
+  x.font='400 18px "Geist","Noto Sans KR",sans-serif';x.fillStyle='#888';x.fillText('엔지니어의 작업대 · monkeystudi55-alt.github.io/seismic-coef',40,top+mapH+80);
+  return g;
+}
+function save(g,name){g.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)},'image/png')}
+const fname=(rp,mode)=>`지진위험지도_${rp}년_${mode==='all'?'전국':mode==='view'?'화면':'주변'}_${st.site.lat.toFixed(3)}_${st.site.lon.toFixed(3)}.png`;
+$('expNear').onclick=()=>save(figure(+$('grade').value,'near'),fname(+$('grade').value,'near'));
+$('expAll').onclick=()=>save(figure(+$('grade').value,'all'),fname(+$('grade').value,'all'));
+$('expView').onclick=()=>save(figure(st.rp,'view'),fname(st.rp,'view'));
+$('expSet').onclick=()=>{RP_LIST.forEach((rp,i)=>setTimeout(()=>save(figure(rp,'near'),fname(rp,'near')),i*600))};
+window.__seis={figure,interp,setSite,st};
+
+// ---------- boot ----------
+Promise.all(['data/contours.json','data/sido.json','data/sgg.json'].map(u=>fetch(u).then(r=>r.json()))).then(([c,s,g])=>{
+  C=c;SIDO=s;SGG=g;
+  const opts=SGG.slice().sort((a,b)=>(sidoOf(a.code)+a.name).localeCompare(sidoOf(b.code)+b.name,'ko')).map(f=>`<option value="${f.code}">${sidoOf(f.code)} ${f.name}</option>`);
+  $('sggSel').insertAdjacentHTML('beforeend',opts.join(''));
+  sizeCanvas();fitAll();
+  document.fonts&&document.fonts.ready.then(draw);
+}).catch(e=>{$('hint').textContent='지도 자료를 불러오지 못했습니다: '+e});
+window.addEventListener('resize',sizeCanvas);
+})();
+</script>
+</body>
+</html>
