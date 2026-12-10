@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://monkeystudi55-alt.github.io/sitemap.xml
