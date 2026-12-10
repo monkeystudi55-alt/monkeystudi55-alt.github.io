@@ -250,9 +250,10 @@ footer li{margin:3px 0}
   </div>
 </section>
 </main>
-<!-- 광고 자리(페이지 하단 1곳). 애드센스 > 광고 > 광고 단위 기준 > 디스플레이 광고를 만들고 받은 슬롯 번호를 data-slot에 넣으면 켜집니다. 비어 있으면 아무것도 나오지 않습니다. -->
-<div class="adwrap" data-slot="5128547365" hidden style="max-width:970px;margin:32px auto 8px;padding:0 20px"></div>
-<script>(function(){var w=document.querySelector('.adwrap');if(!w||!w.dataset.slot)return;w.hidden=false;w.innerHTML='<div style="font-size:11px;opacity:.6;text-align:center;margin-bottom:4px">광고</div><ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-6649739937302842" data-ad-slot="'+w.dataset.slot+'" data-ad-format="auto" data-full-width-responsive="true"></ins>';(window.adsbygoogle=window.adsbygoogle||[]).push({});})();</script>
+<!-- 광고 자리(페이지 맨 아래 1곳, 휴대폰 320×50·PC 728×90 고정 가로 배너). 애드센스 > 광고 > 광고 단위 기준 > 디스플레이 광고를 만들고 받은 슬롯 번호를 data-slot에 넣으면 켜집니다. 비어 있으면 아무것도 나오지 않습니다. -->
+<style>.adwrap{max-width:760px;max-height:120px;overflow:hidden;margin:40px auto 8px;padding:0 20px;text-align:center}.adbar{display:inline-block;width:320px;height:50px}@media(min-width:768px){.adbar{width:728px;height:90px}}</style>
+<div class="adwrap" data-slot="5128547365" hidden></div>
+<script>(function(){var w=document.querySelector('.adwrap');if(!w||!w.dataset.slot)return;w.hidden=false;w.innerHTML='<div style="font-size:11px;opacity:.6;text-align:center;margin-bottom:4px">광고</div><ins class="adsbygoogle adbar" data-ad-client="ca-pub-6649739937302842" data-ad-slot="'+w.dataset.slot+'"></ins>';(window.adsbygoogle=window.adsbygoogle||[]).push({});})();</script>
 <footer>
   <h3>근거와 출처</h3>
   <ul>
