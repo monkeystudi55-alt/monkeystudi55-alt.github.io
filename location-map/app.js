@@ -4,7 +4,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const W0=1000;
-const VW_KEY_BUILTIN='';            // 사이트용 브이월드 인증키(도메인 제한)를 받으면 여기에 넣는다
+const VW_KEY_BUILTIN='26A45A4E-7106-4AD1-9DDE-2F3B3726B156';            // 사이트용 브이월드 인증키(도메인 제한)를 받으면 여기에 넣는다
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
 const FONT='"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';
 const merc=(lon,lat)=>{const s=Math.sin(lat*Math.PI/180);return [(lon+180)/360,0.5-Math.log((1+s)/(1-s))/(4*Math.PI)]};
