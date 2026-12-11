@@ -175,9 +175,7 @@ footer li{margin:3px 0}
       <option value="1000" selected>내진Ⅰ등급 — 붕괴방지 1,000년</option>
       <option value="500">내진Ⅱ등급 — 붕괴방지 500년</option>
     </select>
-    <details class="help gtbox"><summary><b>시설물별 내진등급 기준표 보기·복사</b> (도로·교량·터널·철도·댐·공항·항만·건축물)</summary>
-      <p class="note">비탈면은 그 비탈면이 영향을 주는 주 구조물의 내진등급을 따릅니다(KDS 11 90 00 1.6.2). 주 구조물 등급은 아래 표를 참고하세요.</p>
-      <table class="gt"><thead><tr><th>구조물</th><th>등급</th><th>적용 대상</th></tr></thead><tbody>
+    <table class="gt" hidden><thead><tr><th>구조물</th><th>등급</th><th>적용 대상</th></tr></thead><tbody>
       <tr><td rowspan="2">도로</td><td>Ⅰ</td><td>고속도로, 자동차전용도로, 특별시도, 광역시도, 일반국도</td></tr>
       <tr><td>Ⅱ</td><td>지방도, 시도, 군도</td></tr>
       <tr><td rowspan="3">도로교</td><td>특</td><td>내진Ⅰ등급교 중 복구 난이도가 높고 경제·사회적으로 특별한 교량(장대교량 등)</td></tr>
@@ -205,10 +203,8 @@ footer li{margin:3px 0}
       <tr><td>Ⅰ</td><td>소방서, 경찰서, 종합병원, 통신시설, 발전소, 바닥면적 5,000 ㎡ 이상 집회시설, 10,000 ㎡ 이상 판매시설, 내진특등급 지원 시설, 교육용 건물, 교도소·구금시설, 6층 이상 아파트·숙박시설, 지진 전후 가동되어야 하는 공공건물</td></tr>
       <tr><td>Ⅱ</td><td>그 밖의 건축물</td></tr>
       </tbody></table>
-      <p class="note" id="gtSrc">출처: 「비탈면 설계기준 해설」(2011) 해설표 25.1 「구조물의 등급분류와 등급별 적용대상」(내진설계기준연구 Ⅱ, 1997 인용). 비탈면 내진등급은 주 구조물 등급을 따름(KDS 11 90 00 1.6.2).</p>
-      <div class="exp"><button class="btn" id="gtCopy">표 복사 (한글·워드에 붙여넣기)</button></div>
-      <p class="note">출처: 건설공사 비탈면 설계기준 해설(2011) 해설표 25.1 (건설교통부, 내진설계기준연구Ⅱ, 1997). 현행 시설물별 기준과 발주처 지침이 다르면 그쪽을 따르세요.</p>
-    </details>
+      <p class="note" id="gtSrc" hidden>출처: 「비탈면 설계기준 해설」(2011) 해설표 25.1 「구조물의 등급분류와 등급별 적용대상」(내진설계기준연구 Ⅱ, 1997 인용). 비탈면 내진등급은 주 구조물 등급을 따름(KDS 11 90 00 1.6.2).</p>
+      <div class="exp" style="margin:2px 0 6px"><button class="btn" id="gtCopy">표 복사 (한글·워드에 붙여넣기)</button></div>
     <label class="f" for="method">유효수평지반가속도 S 결정 방법 (KDS 11 90 00 1.6.6)</label>
     <select id="method">
       <option value="max" selected>두 방법 비교, 큰 값 적용 (Z×I vs 지도 보간)</option>
@@ -765,7 +761,7 @@ const G2RP={'특':2400,'Ⅰ':1000,'Ⅱ':500};
 (()=>{const fs=[...new Set(gtRows().map(r=>r.fac))];$('facility').insertAdjacentHTML('beforeend',fs.map(f=>`<option>${f}</option>`).join(''))})();
 function facShow(){const f=$('facility').value,box=$('facBox');if(!f){box.innerHTML='';return}
   const rows=gtRows().filter(r=>r.fac===f),cur=+$('grade').value;
-  box.innerHTML=`<table class="facT"><tbody>${rows.map(r=>`<tr class="${G2RP[r.g]===cur?'sel':''}"><td>${r.g==='특'?'특등급':r.g+'등급'}</td><td>${r.t}</td><td><button class="btn" data-rp="${G2RP[r.g]}">적용</button></td></tr>`).join('')}</tbody></table><p class="note" style="margin:2px 0 8px">${GT_SRC}</p>`;
+  box.innerHTML=`<div style="overflow-x:auto"><table class="facT"><tbody>${rows.map(r=>`<tr class="${G2RP[r.g]===cur?'sel':''}"><td>${r.g==='특'?'특등급':r.g+'등급'}</td><td>${r.t}</td><td><button class="btn" data-rp="${G2RP[r.g]}">적용</button></td></tr>`).join('')}</tbody></table></div><p class="note" style="margin:2px 0 4px">${GT_SRC}</p>`;
   box.querySelectorAll('button').forEach(b=>b.onclick=()=>{$('grade').value=b.dataset.rp;$('grade').onchange();facShow()})}
 $('facility').addEventListener('change',()=>{facShow();if(st.site)compute()});$('grade').addEventListener('change',facShow);
 function gtGrid(){const rows=[...document.querySelectorAll('table.gt tbody tr')],g=[[{t:'구조물',head:1},{t:'등급',head:1},{t:'적용 대상',head:1}]];
@@ -773,12 +769,15 @@ function gtGrid(){const rows=[...document.querySelectorAll('table.gt tbody tr')]
   if(fsel){const rs=gtRows().filter(r=>r.fac===fsel);rs.forEach((r,i)=>g.push([i?null:{t:r.fac,rs:rs.length,head:1},{t:r.g},{t:r.t,left:1}]));return g}
   rows.forEach(tr=>{const tds=[...tr.children],row=[];if(tds.length===3){row.push({t:tds[0].textContent,rs:+tds[0].getAttribute('rowspan')||1,head:1});tds.shift()}else row.push(null);
     row.push({t:tds[0].textContent});row.push({t:tds[1].textContent,left:1});g.push(row)});return g}
-$('gtCopy').onclick=async()=>{const t=document.querySelector('table.gt'),src=$('gtSrc').textContent;
-  const html=`<table border="1" style="border-collapse:collapse">${t.innerHTML}</table><p>${src}</p>`;
-  let last=[];const tsv=[...t.querySelectorAll('tr')].map(tr=>{const c=[...tr.children].map(x=>x.textContent);if(c.length===2)c.unshift(last[0]||'');last=c;return c.join('\t')}).join('\n')+'\n'+src;
+$('gtCopy').onclick=async()=>{const src=GT_SRC,f=$('facility').value,rows=gtRows().filter(r=>!f||r.fac===f);
+  const E=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const html=`<table border="1" style="border-collapse:collapse"><tr><th>구조물</th><th>등급</th><th>적용 대상</th></tr>${rows.map(r=>`<tr><td>${E(r.fac)}</td><td>${E(r.g)}</td><td>${E(r.t)}</td></tr>`).join('')}</table><p>${E(src)}</p>`;
+  const tsv=['구조물\t등급\t적용 대상',...rows.map(r=>[r.fac,r.g,r.t].join('\t'))].join('\n')+'\n'+src;
   try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([tsv],{type:'text/plain'})})]);$('gtCopy').textContent='복사됨'}
   catch(e){try{await navigator.clipboard.writeText(tsv);$('gtCopy').textContent='복사됨(글자만)'}catch(e2){$('gtCopy').textContent='복사 실패'}}
-  setTimeout(()=>$('gtCopy').textContent='표 복사 (한글·워드에 붙여넣기)',1500)};
+  setTimeout(()=>gtLabel(),1500)};
+function gtLabel(){$('gtCopy').textContent=$('facility').value?`${$('facility').value} 기준표 복사 (한글·워드에 붙여넣기)`:'시설물 전체 기준표 복사 (한글·워드에 붙여넣기)'}
+gtLabel();$('facility').addEventListener('change',gtLabel);
 const DOCX_BLOCKS=[
  ['title','비탈면 수평지진계수 산정'],
  ['p','과업 위치: {{위치}} (북위 {{위도}}°, 동경 {{경도}}°) · 비탈면 내진등급: {{내진등급}} ({{성능수준}}, 평균재현주기 {{재현주기}}년)'],
