@@ -88,7 +88,7 @@ footer{max-width:1280px;margin:0 auto;padding:0 20px 40px;font-size:13px;color:v
 footer li{margin:3px 0}
 @media (prefers-color-scheme:dark){.warn{background:#f5ff80;color:#000;border-color:#000}}
 .fachart{position:relative;margin:8px 0 0}.fachart svg{display:block;width:100%;height:auto}.fatip{position:absolute;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--hard);border-radius:6px;padding:3px 8px;font:500 12px var(--mono);white-space:nowrap;display:none}
-.gtbox>summary{font-size:14px}.tpbasic{border:1px dashed var(--hard);border-radius:8px;padding:10px 12px;margin:8px 0 4px;font-size:14px}a.btn{text-decoration:none;display:inline-block}
+.facT{width:100%;margin:6px 0 2px;font-size:13px}.facT td{text-align:left;vertical-align:top}.facT td:first-child{text-align:center;white-space:nowrap;width:48px}.facT td:last-child{width:56px;text-align:center}.facT button{padding:3px 8px;font-size:12px}.gtbox>summary{font-size:14px}.tpbasic{border:1px dashed var(--hard);border-radius:8px;padding:10px 12px;margin:8px 0 4px;font-size:14px}a.btn{text-decoration:none;display:inline-block}
 </style>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6649739937302842" crossorigin="anonymous"></script>
 </head>
@@ -166,6 +166,9 @@ footer li{margin:3px 0}
   <div class="card">
     <h2>입력</h2>
     <dl class="kv" id="siteKv"><dt>위치</dt><dd>—</dd></dl>
+    <label class="f" for="facility">주 구조물(시설물) 종류 — 고르면 등급별 기준이 보입니다</label>
+    <select id="facility"><option value="">선택 안 함</option></select>
+    <div id="facBox"></div>
     <label class="f" for="grade">비탈면 내진등급 (KDS 11 90 00 1.6.2)</label>
     <select id="grade">
       <option value="2400">내진특등급 — 붕괴방지 2,400년</option>
@@ -202,7 +205,7 @@ footer li{margin:3px 0}
       <tr><td>Ⅰ</td><td>소방서, 경찰서, 종합병원, 통신시설, 발전소, 바닥면적 5,000 ㎡ 이상 집회시설, 10,000 ㎡ 이상 판매시설, 내진특등급 지원 시설, 교육용 건물, 교도소·구금시설, 6층 이상 아파트·숙박시설, 지진 전후 가동되어야 하는 공공건물</td></tr>
       <tr><td>Ⅱ</td><td>그 밖의 건축물</td></tr>
       </tbody></table>
-      <p class="note" id="gtSrc">출처: 비탈면 설계기준 해설(2011) 해설표 25.1 「구조물의 등급분류와 등급별 적용대상」(내진설계기준연구 Ⅱ, 1997 인용). 비탈면 등급은 KDS 11 90 00 1.6.2에 따라 주 구조물 등급을 따름.</p>
+      <p class="note" id="gtSrc">출처: 「비탈면 설계기준 해설」(2011) 해설표 25.1 「구조물의 등급분류와 등급별 적용대상」(내진설계기준연구 Ⅱ, 1997 인용). 비탈면 내진등급은 주 구조물 등급을 따름(KDS 11 90 00 1.6.2).</p>
       <div class="exp"><button class="btn" id="gtCopy">표 복사 (한글·워드에 붙여넣기)</button></div>
       <p class="note">출처: 건설공사 비탈면 설계기준 해설(2011) 해설표 25.1 (건설교통부, 내진설계기준연구Ⅱ, 1997). 현행 시설물별 기준과 발주처 지침이 다르면 그쪽을 따르세요.</p>
     </details>
@@ -222,8 +225,6 @@ footer li{margin:3px 0}
       <option value="S5">S5 깊고 연약한 지반 — 20 m 초과, Vs,soil &lt; 180 m/s</option>
       <option value="S6">S6 부지 고유 특성평가·지반응답해석 필요</option>
     </select>
-    <label class="f" for="siteDesc">지반 설명 (보고서 문구용, 비우면 지반종류 이름)</label>
-    <input id="siteDesc" type="text" placeholder="예: 토사 및 풍화암">
     <div class="row2">
       <div><label class="f" for="ratio">지진계수 비율 (kh = 비율 × amax/g)</label><input id="ratio" type="number" step="0.05" min="0" max="1" value="0.5"></div>
       <div><label class="f" for="digits">표시 자릿수</label><select id="digits"><option value="3" selected>소수 셋째 자리</option><option value="2">소수 둘째 자리</option></select></div>
@@ -355,7 +356,7 @@ function fitAll(){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||
 $('fitAll').onclick=fitAll;
 document.querySelectorAll('#rpSeg button').forEach(b=>b.onclick=()=>{st.rp=+b.dataset.rp;document.querySelectorAll('#rpSeg button').forEach(x=>x.classList.toggle('on',x===b));draw()});
 $('grade').onchange=()=>{const rp=+$('grade').value;st.rp=rp;document.querySelectorAll('#rpSeg button').forEach(x=>x.classList.toggle('on',+x.dataset.rp===rp));compute();draw()};
-['method','site','ratio','digits','siteDesc'].forEach(id=>$(id).addEventListener('input',compute));
+['method','site','ratio','digits'].forEach(id=>$(id).addEventListener('input',compute));
 /* ---- 주소로 위치 찾기 (읍면동 대표점 색인, 서버 전송 없음) + 선택: OpenStreetMap 번지 검색 ---- */
 const ADDR=(()=>{
   const SIDO_AL={'서울':'서울특별시','서울시':'서울특별시','부산':'부산광역시','부산시':'부산광역시','대구':'대구광역시','대구시':'대구광역시','인천':'인천광역시','인천시':'인천광역시',
@@ -493,7 +494,7 @@ function compute(){
     S_구역:g3(zi),S_하한:g3(lim),S_지도:g3(r.S),S_지도_500:g3(st.res[500].S),S_지도_1000:g3(st.res[1000].S),S_지도_2400:g3(st.res[2400].S),
     인접등치선:near,S_적용:g3(S),
     S결정:{map:'국가지진위험지도 보간(Z×I의 80% 하한 검토)',zone:'지진구역계수 Z × 위험도계수 I',max:'지진구역계수 방법과 국가지진위험지도 방법 중 큰 값'}[method],
-    지반종류:site||'',지반명:SITE_NAME[site]||'',지반설명:($('siteDesc').value.trim()||(site?`${site} ${SITE_NAME[site]}`:'')),
+    지반종류:site||'',지반명:SITE_NAME[site]||'',지반설명:site?`${site} ${SITE_NAME[site]}`:'',시설물:$('facility').value||'',
     비탈면구분:site==='S1'?'암반':site?'토사':'',
     Fa:fa!=null?fa.toFixed(2):'',Fa_구역:faZ!=null?faZ.toFixed(2):'',Fa_지도:faM!=null?faM.toFixed(2):'',
     Fa_비고:site==='S1'?'암반비탈면 증폭계수 = 1.0':site&&site!=='S6'?`${site} 지반, S에 대해 직선보간`:'',
@@ -661,7 +662,7 @@ $('oSet').onclick=()=>{RP_LIST.forEach((rp,i)=>setTimeout(()=>oSave(rp,'full'),i
 // ---------- fill the user's HWPX template ----------
 const TP_KEYS=[['위치','시도 + 시군구'],['시도',''],['시군구',''],['위도',''],['경도',''],['지진구역','Ⅰ/Ⅱ'],['Z','지진구역계수'],['내진등급',''],['성능수준',''],['재현주기','1,000'],['재현주기_숫자','1000'],['I','위험도계수'],
  ['S_구역','Z×I'],['S_하한','Z×I의 80%'],['S_지도','지도 보간(선택 재현주기)'],['S_지도_500',''],['S_지도_1000',''],['S_지도_2400',''],['인접등치선','예: 0.13~0.14'],['S_적용',''],['S결정','결정 방법 문구'],
- ['지반종류','S1~S6'],['지반명',''],['지반설명','입력값'],['비탈면구분','암반/토사'],['Fa','적용 S 기준'],['Fa_구역',''],['Fa_지도',''],['Fa_비고',''],['amax_구역','S_구역×Fa'],['amax_지도','S_지도×Fa'],['amax','적용'],
+ ['지반종류','S1~S6'],['지반명',''],['지반설명','지반종류 이름'],['비탈면구분','암반/토사'],['Fa','적용 S 기준'],['Fa_구역',''],['Fa_지도',''],['Fa_비고',''],['amax_구역','S_구역×Fa'],['amax_지도','S_지도×Fa'],['amax','적용'],
  ['비율','0.5'],['비율분모','2'],['kh',''],['기준안전율','1.1']];
 $('tpAll').innerHTML=TP_KEYS.map(([k,d])=>`<code title="${d}">{{${k}}}</code>`).join('');
 $('tpAll').addEventListener('click',e=>{const c=e.target.closest('code');if(!c)return;navigator.clipboard&&navigator.clipboard.writeText(c.textContent);const t=c.textContent;c.textContent='복사됨';setTimeout(()=>c.textContent=t,900)});
@@ -758,7 +759,18 @@ $('tpFile').addEventListener('change',()=>{const f=$('tpFile').files[0];if(f)tpO
 ['dragleave','drop'].forEach(ev=>$('tpDrop').addEventListener(ev,e=>{e.preventDefault();$('tpDrop').classList.remove('over')}));
 $('tpDrop').addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)tpOpen(f)});
 $('tpGo').onclick=tpFill;
+const GT_SRC='출처: 「비탈면 설계기준 해설」(2011) 해설표 25.1 「구조물의 등급분류와 등급별 적용대상」(내진설계기준연구 Ⅱ, 1997 인용). 비탈면 내진등급은 주 구조물 등급을 따름(KDS 11 90 00 1.6.2).';
+function gtRows(){const out=[];let cur='';document.querySelectorAll('table.gt tbody tr').forEach(tr=>{const tds=[...tr.children];if(tds.length===3)cur=tds.shift().textContent;out.push({fac:cur,g:tds[0].textContent,t:tds[1].textContent})});return out}
+const G2RP={'특':2400,'Ⅰ':1000,'Ⅱ':500};
+(()=>{const fs=[...new Set(gtRows().map(r=>r.fac))];$('facility').insertAdjacentHTML('beforeend',fs.map(f=>`<option>${f}</option>`).join(''))})();
+function facShow(){const f=$('facility').value,box=$('facBox');if(!f){box.innerHTML='';return}
+  const rows=gtRows().filter(r=>r.fac===f),cur=+$('grade').value;
+  box.innerHTML=`<table class="facT"><tbody>${rows.map(r=>`<tr class="${G2RP[r.g]===cur?'sel':''}"><td>${r.g==='특'?'특등급':r.g+'등급'}</td><td>${r.t}</td><td><button class="btn" data-rp="${G2RP[r.g]}">적용</button></td></tr>`).join('')}</tbody></table><p class="note" style="margin:2px 0 8px">${GT_SRC}</p>`;
+  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{$('grade').value=b.dataset.rp;$('grade').onchange();facShow()})}
+$('facility').addEventListener('change',()=>{facShow();if(st.site)compute()});$('grade').addEventListener('change',facShow);
 function gtGrid(){const rows=[...document.querySelectorAll('table.gt tbody tr')],g=[[{t:'구조물',head:1},{t:'등급',head:1},{t:'적용 대상',head:1}]];
+  const fsel=$('facility').value;
+  if(fsel){const rs=gtRows().filter(r=>r.fac===fsel);rs.forEach((r,i)=>g.push([i?null:{t:r.fac,rs:rs.length,head:1},{t:r.g},{t:r.t,left:1}]));return g}
   rows.forEach(tr=>{const tds=[...tr.children],row=[];if(tds.length===3){row.push({t:tds[0].textContent,rs:+tds[0].getAttribute('rowspan')||1,head:1});tds.shift()}else row.push(null);
     row.push({t:tds[0].textContent});row.push({t:tds[1].textContent,left:1});g.push(row)});return g}
 $('gtCopy').onclick=async()=>{const t=document.querySelector('table.gt'),src=$('gtSrc').textContent;
@@ -774,7 +786,7 @@ const DOCX_BLOCKS=[
  ['p','비탈면은 그 비탈면이 안전과 기능에 영향을 주는 주 구조물의 내진등급을 따른다(KDS 11 90 00 1.6.2). 본 비탈면은 {{내진등급}}을 적용하며, 내진성능수준은 {{성능수준}}, 설계지반운동의 평균재현주기는 {{재현주기}}년이다(특등급 2,400년, Ⅰ등급 1,000년, Ⅱ등급 500년).'],
  ['cap','<표> 구조물의 등급분류와 등급별 적용대상'],
  ['gt'],
- ['note','출처: 비탈면 설계기준 해설(2011) 해설표 25.1 (내진설계기준연구 Ⅱ, 1997 인용)'],
+ ['note','{{등급출처}}'],
  ['h1','2. 유효수평지반가속도(S)'],
  ['h2','2.1 지진구역계수를 이용하는 방법'],
  ['p','과업 위치는 지진구역 {{지진구역}}(Z = {{Z}}g)에 속한다. 평균재현주기 {{재현주기}}년의 위험도계수 I = {{I}}를 곱하면 S = Z × I = {{S_구역}}g이다.'],
@@ -792,7 +804,7 @@ const DOCX_BLOCKS=[
  ['h2','2.3 적용 유효수평지반가속도'],
  ['p','{{S결정}}에 따라 S = {{S_적용}}g를 적용한다. (지도 사용 시 하한 0.8 × Z × I = {{S_하한}}g 검토)'],
  ['h1','3. 지반증폭계수(Fa)'],
- ['p','대상 지반은 {{지반설명}}이며 {{지반종류}} 지반으로 분류한다. KDS 17 10 00 표 4.2-8의 단주기지반증폭계수를 S에 대해 직선보간하면 Fa = {{Fa}}이다.'],
+ ['p','대상 지반은 {{지반종류}}({{지반명}}) 지반으로 분류한다. KDS 17 10 00 표 4.2-8의 단주기지반증폭계수를 S에 대해 직선보간하면 Fa = {{Fa}}이다.'],
  ['grid',[
    [{t:'지반종류',head:1},{t:'S ≤ 0.1',head:1},{t:'S = 0.2',head:1},{t:'S = 0.3',head:1}],
    [{t:'S2'},{t:'1.4'},{t:'1.4'},{t:'1.3'}],[{t:'S3'},{t:'1.7'},{t:'1.5'},{t:'1.3'}],[{t:'S4'},{t:'1.6'},{t:'1.4'},{t:'1.2'}],[{t:'S5'},{t:'1.8'},{t:'1.3'},{t:'1.3'}]],[28,24,24,24]],
@@ -825,7 +837,10 @@ $('tpBasic').onclick=async()=>{const b=$('tpBasic');b.disabled=true;const m=$('t
     for(const r of RP_LIST)ims.push(Object.assign(await jpgOf(await figureOrig(r,'near'),40,1100),{key:'n'+r,alt:`국가지진위험지도 ${r}년 과업 위치 주변`}));
     ims.push(Object.assign(await jpgOf(await figureOrig(rp,'full'),100,1600),{key:'full',alt:`국가지진위험지도 ${rp}년 전체`}));
     if(faState.site&&faState.fa!=null)ims.push(Object.assign(await jpgOf(await faCanvas(),150,1900),{key:'fa',alt:'지반증폭계수 Fa 직선보간'}));
-    const blob=await window.DOCX.build(DOCX_BLOCKS.map(b=>b[0]==='gt'?['grid',gtGrid(),[16,10,74]]:b),st.vals||{},ims);
+    const fac=$('facility').value,vars=Object.assign({},st.vals,{등급출처:GT_SRC});
+    const blocks=DOCX_BLOCKS.map(b=>b[0]==='gt'?['grid',gtGrid(),[16,10,74]]:b[0]==='cap'&&b[1]==='<표> 구조물의 등급분류와 등급별 적용대상'&&fac?['cap',`<표> ${fac}의 등급분류와 등급별 적용대상`]:b);
+    if(fac)blocks.splice(blocks.findIndex(b=>b[0]==='cap'&&/등급분류/.test(b[1])),0,['p',`주 구조물은 ${fac}이며, 아래 기준에 따라 비탈면 내진등급을 정한다.`]);
+    const blob=await window.DOCX.build(blocks,vars,ims);
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`비탈면_지진계수_산정_${(st.vals&&st.vals.시군구)||''}.docx`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800);
     m.dataset.k='done';m.textContent=`산정서를 내려받았습니다 (그림 ${ims.length}장).${faState.fa==null?' 지반종류를 고르지 않아 Fa 그래프는 빠졌습니다.':''}`}
   catch(e){m.textContent='만들지 못했습니다: '+e.message}
