@@ -678,7 +678,7 @@ function picsOf(doc){
       const cm=(pic.getElementsByTagNameNS(HP,'shapeComment')[0]||{}).textContent||'';
       const cs=pic.getElementsByTagNameNS(HP,'curSz')[0],sz=pic.getElementsByTagNameNS(HP,'sz')[0];
       const w=+(cs&&cs.getAttribute('width'))||+(sz&&sz.getAttribute('width'))||1,h=+(cs&&cs.getAttribute('height'))||+(sz&&sz.getAttribute('height'))||1;
-      let guess='';const m=cm.replace(/,/g,'').match(/\{\{\s*지도_?(\d+)\s*\}\}|(\d{3,4})\s*년/);if(m){const v=+(m[1]||m[2]);if(RP_LIST.includes(v))guess=v+':full'}
+      let guess='';const m=cm.replace(/,/g,'').match(/\{\{\s*지도_?(\d+)\s*\}\}|(\d{3,4})\s*년/);if(m){const v=+(m[1]||m[2]);if(RP_LIST.includes(v))guess=v+(/주변/.test(cm)?':near':':full')}
       if(/\{\{\s*지도\s*\}\}/.test(cm))guess='apply:full';
       if(/\{\{\s*Fa\s*그래프\s*\}\}/.test(cm))guess='fa';
       out.push({pic,file,cm,w,h,guess,ext:(file&&(file.name.match(/\.(\w+)$/)||[])[1]||'').toLowerCase()});
