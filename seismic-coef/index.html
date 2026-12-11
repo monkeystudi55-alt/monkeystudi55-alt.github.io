@@ -724,6 +724,7 @@ function setPic(pic,wpx,hpx){
   const s=q('scaMatrix',HC);if(s){s.setAttribute('e1',(cw/W).toFixed(6));s.setAttribute('e5',(ch/H).toFixed(6));s.setAttribute('e3','0');s.setAttribute('e6','0')}
   const r=q('imgRect');if(r){const pts=[[0,0],[W,0],[W,H],[0,H]];[...r.children].forEach((c,i)=>{c.setAttribute('x',pts[i][0]);c.setAttribute('y',pts[i][1])})}
   const c=q('imgClip');if(c){c.setAttribute('left','0');c.setAttribute('top','0');c.setAttribute('right',W);c.setAttribute('bottom',H)}
+  const dm=q('imgDim');if(dm){dm.setAttribute('dimwidth',W);dm.setAttribute('dimheight',H)}
 }
 async function tpFill(){
   if(!tp.doc||!st.site)return;$('tpGo').disabled=true;$('tpMsg').textContent='채우는 중…';$('tpMsg').dataset.k='';
