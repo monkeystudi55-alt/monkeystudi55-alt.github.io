@@ -117,7 +117,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
   <div class="card">
     <h2><span class="n">01</span>위치 찾기</h2>
     <div class="addrrow">
-      <div><label class="f" for="addr">주소 (읍면동까지, 예: 거창군 거창읍)</label><input id="addr" type="text" autocomplete="off" enterkeyhint="search" placeholder="예: 경남 거창군 거창읍"></div>
+      <div><label class="f" for="addr">주소 (지번·도로명, 또는 읍면동)</label><input id="addr" type="text" autocomplete="off" enterkeyhint="search" placeholder="예: 계룡시 두마면 왕대리 123 / 거창읍"></div>
       <button class="btn fill" id="addrgo">찾기</button>
     </div>
     <div class="cands" id="addrres" hidden></div>
@@ -125,7 +125,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
       <div class="row2"><div><label class="f" for="lat">위도</label><input id="lat" type="text" inputmode="decimal" placeholder="36.27"></div><div><label class="f" for="lon">경도</label><input id="lon" type="text" inputmode="decimal" placeholder="127.24"></div></div>
       <button class="btn" id="goXY" style="margin-top:6px">좌표로 이동</button>
     </details>
-    <p class="note">찾으면 그 자리에 과업위치 원이 생깁니다. 원을 끌어 정확한 자리로 옮기세요.</p>
+    <p class="note">번지·도로명까지 넣으면 브이월드 지오코더로 정확한 자리에 빨간 핀(화면에만 보이고 PNG에는 안 들어감)을 꽂고 과업위치 원을 놓습니다. 읍면동만 넣으면 대표점으로 갑니다.</p>
   </div>
   <div class="card">
     <h2><span class="n">02</span>자동 채우기</h2>

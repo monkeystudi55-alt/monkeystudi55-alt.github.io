@@ -25,7 +25,7 @@ const STYLE0={
   expn:{fill:'#f5cd2a',fill2:'#fffdf0',line:'#355b16',text:'#111111',d:28,fs:18,sp:1.25},
   shield:{expTop:'#ba0001',expFill:'#004ebd',natFill:'#004ebd',cityFill:'#ffffff',cityLine:'#061d61',locFill:'#ffcc00',locText:'#061d61',h:30},
   site:{line:'#e60012',fill:'#ffffff',text:'#e60012',fs:26,lw:5},
-  compass:{fill:'#ffffff',shade:'#c9d1d8',line:'#2b2b2b',size:120},
+  compass:{fill:'#ffffff',shade:'#c9d1d8',line:'#2b2b2b',size:120,alpha:0.8},
   text:{text:'#ffffff',halo:'#1428e0',fs:21},
   scale:{text:'#ffffff',halo:'#000000',size:1}
 };
@@ -184,7 +184,7 @@ function shield(g,o,S,cx,cy){
   g.restore();return bbRot(cx,cy,hw+h*0.1,hh+h*0.1,(o.rot||0)*Math.PI/180)}
 /* 8방위 나침반 */
 function compass(g,o,S){
-  const R=S.size*(o.size||1)/2,cx=o.ux,cy=o.uy;g.save();g.translate(cx,cy);g.rotate((o.rot||0)*Math.PI/180);g.lineJoin='round';
+  const R=S.size*(o.size||1)/2,cx=o.ux,cy=o.uy;g.save();g.globalAlpha*=Math.min(1,Math.max(0.15,S.alpha??1));g.translate(cx,cy);g.rotate((o.rot||0)*Math.PI/180);g.lineJoin='round';
   g.shadowColor='rgba(0,0,0,.45)';g.shadowBlur=R*0.08;g.shadowOffsetX=R*0.02;g.shadowOffsetY=R*0.03;
   g.beginPath();g.arc(0,0,R*0.36,0,Math.PI*2);g.lineWidth=R*0.07;g.strokeStyle=S.fill;g.stroke();g.shadowColor='transparent';
   g.beginPath();g.arc(0,0,R*0.36,0,Math.PI*2);g.lineWidth=R*0.015;g.strokeStyle=S.line;g.stroke();
@@ -268,6 +268,9 @@ function draw(){layout();const k=cv.width/W0,v=st.view;ctx.setTransform(1,0,0,1,
   const s=st.objs.find(o=>o.id===st.sel);
   if(s&&s._bb){const b=s._bb;ctx.save();ctx.setLineDash([5,4]);ctx.lineWidth=1.6;ctx.strokeStyle='#1f6feb';ctx.strokeRect(b[0]-4,b[1]-4,b[2]-b[0]+8,b[3]-b[1]+8);ctx.restore();
     for(const h of handles(s)){ctx.beginPath();ctx.arc(h.x,h.y,6,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#1f6feb';ctx.stroke()}}
+  // 주소 핀 (화면에만, PNG에는 안 들어감)
+  if(st.pin){const [px,py]=toU(v,st.pin.x,st.pin.y);ctx.save();ctx.translate(px,py);ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(-4,-10,-11,-15,-11,-23);ctx.arc(0,-23,11,Math.PI,0);ctx.bezierCurveTo(11,-15,4,-10,0,0);ctx.closePath();
+    ctx.fillStyle='#e5342b';ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(0,-23,4,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.restore()}
   // 범위 그리기
   if(st.rangeDraft){const {a,b}=st.rangeDraft;const x=Math.min(a[0],b[0]),y=Math.min(a[1],b[1]),w=Math.abs(b[0]-a[0]),h=Math.abs(b[1]-a[1]);
     ctx.save();ctx.fillStyle='rgba(0,0,0,.45)';ctx.beginPath();ctx.rect(0,0,W0,st.H0);ctx.rect(x,y,w,h);ctx.fill('evenodd');ctx.lineWidth=2.5;ctx.strokeStyle='#ffde00';ctx.setLineDash([10,6]);ctx.strokeRect(x,y,w,h);ctx.restore()}
@@ -453,6 +456,7 @@ function props(){const o=st.objs.find(x=>x.id===st.sel);const P=$('props');if(!o
     (m?`<p class="note">원 반지름 약 ${Math.round(o.r*wsz(st.view)*m)} m · 테두리의 파란 점을 끌어 크기를 바꿉니다. 제목 상자는 따로 끌어 옮깁니다.</p>`:'')+
     `<label style="font-size:13px;display:flex;gap:4px;align-items:center;margin-top:6px"><input type="checkbox" id="p_nolead" ${o.noLead?'checked':''}>지시선 없애기</label>`}
   if(o.type==='compass')h+=`<label style="font-size:13px;display:flex;gap:4px;align-items:center;margin-top:6px"><input type="checkbox" id="p_n" ${o.showN!==false?'checked':''}>N(북쪽) 글자 넣기</label>`;
+  if(o.type==='compass')h+=`<label class="f">진하기 <span id="p_alv">${Math.round((STYLE.compass.alpha??1)*100)}%</span></label><input type="range" id="p_al" min="0.2" max="1" step="0.05" value="${STYLE.compass.alpha??1}"><p class="note">PNG에도 그대로 들어가고, 회사 스타일로 이 브라우저에 저장됩니다.</p>`;
   if(o.type==='text')h+=`<div class="colors" style="margin-top:8px"><label>글자<input type="color" id="p_col" value="${o.col||STYLE.text.text}"></label><label>외곽<input type="color" id="p_halo" value="${o.halo||STYLE.text.halo}"></label></div>`;
   h+=`<div class="row" style="margin-top:12px"><button class="btn sm" id="p_dup">복제</button><button class="btn sm" id="p_up">맨 앞으로</button><button class="btn sm" id="p_del" style="border-color:#e60012;color:#e60012">지우기</button></div>`;
   P.innerHTML=h;
@@ -460,6 +464,7 @@ function props(){const o=st.objs.find(x=>x.id===st.sel);const P=$('props');if(!o
   bind('p_text','input',e=>{o.text=e.target.value;draw();autoList()});bind('p_text','change',commit);
   bind('p_size','input',e=>{o.size=+e.target.value;$('p_sizev').textContent=Math.round(o.size*100)+'%';draw()});bind('p_size','change',commit);
   bind('p_gap','input',e=>{o.gap=+e.target.value;$('p_gapv').textContent=Math.round(o.gap*100)+'%';draw()});bind('p_gap','change',commit);
+  bind('p_al','input',e=>{STYLE.compass.alpha=+e.target.value;$('p_alv').textContent=Math.round(STYLE.compass.alpha*100)+'%';draw()});bind('p_al','change',()=>{saveStyle();commit()});
   bind('p_rot','input',e=>{o.rot=+e.target.value;$('p_rotv').textContent=o.rot+'°';draw()});bind('p_rot','change',commit);
   bind('p_off','input',e=>{o.off=+e.target.value;draw()});bind('p_off','change',commit);
   bind('p_ry','input',e=>{o.ry=+e.target.value;draw()});bind('p_ry','change',commit);
@@ -566,29 +571,53 @@ const ADDR=(()=>{
   async function osm(q){const u='https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=kr&limit=5&accept-language=ko&q='+encodeURIComponent(q);
     const r=await fetch(u,{headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('OpenStreetMap 검색 실패 ('+r.status+')');
     return (await r.json()).map(x=>({label:x.display_name.split(', ').reverse().filter(s=>!/^(대한민국|\d{5})$/.test(s)).join(' '),lat:+(+x.lat).toFixed(5),lon:+(+x.lon).toFixed(5),level:'osm'}))}
+  /* 브이월드 지오코더(주소→좌표). 브이월드는 CORS 대신 JSONP(callback)로 부른다. 인증키에 '지오코더 API' 활용이 켜져 있어야 한다 */
+  function jsonp(url,ms){return new Promise((res,rej)=>{const cb='__vw'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);const sc=document.createElement('script');
+    const end=()=>{delete window[cb];sc.remove();clearTimeout(t)};const t=setTimeout(()=>{end();rej(new Error('브이월드 응답 없음'))},ms||8000);
+    window[cb]=j=>{end();res(j)};sc.onerror=()=>{end();rej(new Error('브이월드 연결 실패'))};sc.src=url+'&callback='+cb;document.head.appendChild(sc)})}
+  const VWERR={INVALID_KEY:'인증키가 맞지 않음',INCORRECT_KEY:'인증키가 맞지 않음',UNAVAILABLE_KEY:'인증키에 지오코더 API 활용이 켜져 있지 않거나 이 사이트 주소가 등록되지 않음',OVER_REQUEST_LIMIT:'하루 요청 한도 초과',SYSTEM_ERROR:'브이월드 서버 오류'};
+  async function vwOne(q,type){const u='https://api.vworld.kr/req/address?service=address&request=getcoord&version=2.0&crs=epsg:4326&refine=true&simple=false&format=json&errorformat=json&type='+type+'&address='+encodeURIComponent(q)+'&key='+encodeURIComponent(st.vwKey||VW_KEY_BUILTIN);
+    const j=await jsonp(u);const r=j&&j.response;if(!r)throw new Error('브이월드 응답 형식이 다름');
+    if(r.status==='NOT_FOUND')return null;if(r.status!=='OK'){const c=r.error&&r.error.code;const e=new Error(VWERR[c]||((r.error&&r.error.text)||'브이월드 오류')+(c?' ('+c+')':''));e.code=c;throw e}
+    const pt=r.result&&r.result.point;if(!pt)return null;const lon=+pt.x,lat=+pt.y;if(!(lat>32&&lat<39.5&&lon>124&&lon<132))return null;
+    return {label:(r.refined&&r.refined.text)||q,lat:+lat.toFixed(6),lon:+lon.toFixed(6),level:'vw',kind:type==='road'?'도로명':'지번'}}
+  /* 도로명·지번 둘 다 묻고, 주소 꼴에 맞는 쪽을 앞에 */
+  async function vworld(q){const roadish=/(로|길)(\s|\d|$)/.test(q);const types=roadish?['road','parcel']:['parcel','road'];
+    const rs=await Promise.allSettled(types.map(t=>vwOne(q,t)));const ok=rs.filter(r=>r.status==='fulfilled'&&r.value).map(r=>r.value);
+    if(ok.length)return ok;const bad=rs.find(r=>r.status==='rejected');if(bad)throw bad.reason;return []}
   /* 점이 속한 읍면동·시군구 (가장 가까운 대표점) */
   function near(lon,lat){if(!IDX)return null;let b=null,bd=1e9;const c=Math.cos(lat*Math.PI/180);for(const e of IDX.emd){const d=((e[3]-lon)*c)**2+(e[2]-lat)**2;if(d<bd){bd=d;b=e}}
     return b?{emd:b[1],sgg:IDX.sgg[b[0]][1],sido:IDX.sido[IDX.sgg[b[0]][0]],lat:b[2],lon:b[3],gi:b[0]}:null}
-  return {load,search,hasDetail,osm,near,get idx(){return IDX}}
+  return {load,search,hasDetail,osm,vworld,near,get idx(){return IDX}}
 })();
 function goTo(lon,lat,z,withSite){const [x,y]=merc(lon,lat);st.view.x=x;st.view.y=y;st.view.z=z;
   if(withSite){let s=st.objs.find(o=>o.type==='site');if(!s){s=mk('site',{x,y});st.objs.push(s)}else{s.x=x;s.y=y}st.sel=s.id;commit();props()}draw();persist()}
-function addrPlace(r,list){st.addrHit=r.level==='emd'?r:null;goTo(r.lon,r.lat,r.level==='sgg'?13:15,r.level!=='sgg');prefetch();
+function addrPlace(r,list){st.addrHit=r.level==='emd'?r:null;const exact=r.level==='vw'||r.level==='osm';
+  if(exact){const [x,y]=merc(r.lon,r.lat);st.pin={x,y,label:r.label}}else st.pin=null;
+  goTo(r.lon,r.lat,r.level==='sgg'?13:exact?16.5:15,r.level!=='sgg');prefetch();
   if(list)document.querySelectorAll('#addrres button[data-k]').forEach(b=>b.setAttribute('aria-pressed',String(list[+b.dataset.k]===r)))}
 function addrShow(list,q,note){const box=$('addrres');box.hidden=false;
   box.innerHTML=(note?`<span>${note}</span>`:'')+(list.length>1?'<span>후보:</span>'+list.map((r,k)=>`<button type="button" data-k="${k}" aria-pressed="${k===0}">${esc(r.label)}</button>`).join(''):'')+
+    (st.pin?'<button type="button" id="pinsite" title="과업위치 원의 중심을 핀 자리로 옮깁니다">원을 핀에 맞추기</button><button type="button" id="pinoff">핀 지우기</button>':'')+
     (ADDR.hasDetail(q)&&!list.some(r=>r.level==='osm')?'<button type="button" id="addrosm" title="입력한 주소를 OpenStreetMap(nominatim.openstreetmap.org)에 보내 번지·도로명까지 찾습니다">번지까지 찾기 (OpenStreetMap)</button>':'');
-  box.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>addrPlace(list[+b.dataset.k],list));
+  box.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>{addrPlace(list[+b.dataset.k],list);addrShow(list,q,note)});
+  const ps=$('pinsite');if(ps)ps.onclick=()=>{const s=st.objs.find(o=>o.type==='site');if(s&&st.pin){s.x=st.pin.x;s.y=st.pin.y;st.sel=s.id;commit();props();draw();persist()}};
+  const po=$('pinoff');if(po)po.onclick=()=>{st.pin=null;draw();addrShow(list,q,'')};
   const o=$('addrosm');if(o)o.onclick=async()=>{o.disabled=true;o.textContent='찾는 중…';
     try{const r=await ADDR.osm(q);if(!r.length){o.textContent='OpenStreetMap에서도 못 찾았습니다';return}addrPlace(r[0],r);addrShow(r,q,'OpenStreetMap 결과로 옮겼습니다. 과업위치 원을 끌어 바로잡으세요.')}
     catch(e){o.textContent='OpenStreetMap 연결 실패';o.title=e.message}}}
 async function addrGo(){const q=$('addr').value.trim();if(!q)return;
   try{await ADDR.load('data/addr_emd.json')}catch(e){addrShow([],q,esc(e.message));return}
+  let vwNote='';
+  if(ADDR.hasDetail(q)){const b=$('addrgo');b.disabled=true;b.textContent='찾는 중…';
+    try{const r=await ADDR.vworld(q);if(r.length){addrPlace(r[0],r);addrShow(r,q,`${esc(r[0].kind)} 주소 자리에 핀을 꽂고 과업위치 원을 놓았습니다(브이월드 지오코더).`);return}vwNote='브이월드에서 이 주소를 못 찾아 읍면동 대표점으로 갔습니다. 주소를 "시군 읍면 리 번지"나 "도로명 건물번호" 꼴로 넣어 보세요. '}
+    catch(e){vwNote='정확한 주소 찾기 실패: '+esc(e.message)+'. 읍면동 대표점으로 갔습니다. '}
+    finally{b.disabled=false;b.textContent='찾기'}}
   const list=ADDR.search(q);
-  if(!list.length){addrShow([],q,'읍면동이나 시군구 이름을 찾지 못했습니다. 예: "계룡시 두마면", "거창읍".');return}
+  if(!list.length){st.pin=null;addrShow([],q,vwNote+'읍면동이나 시군구 이름을 찾지 못했습니다. 예: "계룡시 두마면", "거창읍".');return}
   addrPlace(list[0],list);
   const tie=list[1]&&list[1].score===list[0].score&&list[1].level===list[0].level;
-  addrShow(list,q,tie?'같은 이름이 여러 곳 있어 첫 후보로 갔습니다. 맞는 곳을 고르세요.':list[0].level==='sgg'?'시군구 대표점으로 갔습니다.':'읍면동 대표점에 과업위치 원을 놓았습니다(실제 자리와 수 km 다를 수 있음). 원을 끌어 맞추세요.')}
+  addrShow(list,q,vwNote+(tie?'같은 이름이 여러 곳 있어 첫 후보로 갔습니다. 맞는 곳을 고르세요.':list[0].level==='sgg'?'시군구 대표점으로 갔습니다.':'읍면동 대표점에 과업위치 원을 놓았습니다(실제 자리와 수 km 다를 수 있음). 원을 끌어 맞추세요.'))}
 $('addrgo').onclick=addrGo;$('addr').addEventListener('keydown',e=>{if(e.key==='Enter')addrGo()});
 $('goXY').onclick=()=>{const la=parseFloat($('lat').value),lo=parseFloat($('lon').value);if(!(la>32.5&&la<39&&lo>124&&lo<131.5)){alert('위도 32.5~39, 경도 124~131.5 범위의 십진수 좌표를 넣으세요.');return}goTo(lo,la,15,true);prefetch()};
 
