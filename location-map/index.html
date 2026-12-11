@@ -64,7 +64,7 @@ input[type=range]{width:100%;accent-color:var(--orange)}
 .mapbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
 .sheet{position:relative;border:1px solid var(--hard);border-radius:6px;overflow:hidden;background:#fff}
 #cv{display:block;width:100%;touch-action:none;cursor:grab;background:#2c3528}
-#cv.add{cursor:crosshair}#cv.grabbing{cursor:grabbing}#cv.move{cursor:move}
+#cv.add{cursor:crosshair}#cv.locked{cursor:default}#cv.grabbing{cursor:grabbing}#cv.move{cursor:move}
 .strip{background:#fff;color:#222;border-top:1px solid #000;font:12px/1.35 "Noto Sans KR",sans-serif;padding:4px 8px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .strip b{font-weight:500}
 .zoom{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px}
@@ -129,7 +129,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
     </div>
     <div class="row" style="margin-top:6px;font-size:13px"><span>주요 시설</span><input type="number" id="a_facn" value="6" min="0" max="20" style="width:64px"><span>개 (과업위치에서 가까운 순)</span></div>
     <div class="row" style="margin-top:8px"><button class="btn fill" id="autogo">지금 화면 자동 채우기</button></div>
-    <p class="note" id="autostat">지도 범위를 잡은 뒤 누르세요. 화면 안의 이름을 OpenStreetMap에서 가져옵니다(이때만 화면 범위가 밖으로 나갑니다). 다시 누르면 자동 항목만 새로 깔고, 직접 넣은 것은 그대로 둡니다.</p>
+    <p class="note" id="autostat">지도 범위를 잡은 뒤 누르세요. 화면 안의 이름을 OpenStreetMap에서 가져옵니다(이때만 화면 범위가 밖으로 나갑니다). 주소로 찾으면 그 주변을 미리 받아 두어 더 빨리 끝납니다. 다시 누르면 자동 항목만 새로 깔고, 직접 넣은 것은 그대로 둡니다.</p>
     <div class="autolist" id="autolist"></div>
   </div>
   <div class="card">
@@ -150,6 +150,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
         <option value="170x110">17 × 11 cm</option>
         <option value="160x90">16 × 9 cm (16:9)</option>
       </select>
+      <button class="btn sm" id="lockBtn" title="지도 이동·확대를 막고 글자·기호만 움직입니다">🔓 지도 고정</button>
       <button class="btn sm" id="undo" title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button>
       <button class="btn sm" id="redo" title="다시 하기 (Ctrl+Y)">↷</button>
     </div>
