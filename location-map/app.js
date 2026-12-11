@@ -5,7 +5,7 @@
 const $=id=>document.getElementById(id);
 const W0=1000;
 const VW_KEY_BUILTIN='26A45A4E-7106-4AD1-9DDE-2F3B3726B156';            // 사이트용 브이월드 인증키(도메인 제한)를 받으면 여기에 넣는다
-const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
 const FONT='"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';
 const merc=(lon,lat)=>{const s=Math.sin(lat*Math.PI/180);return [(lon+180)/360,0.5-Math.log((1+s)/(1-s))/(4*Math.PI)]};
 const unmerc=(x,y)=>[x*360-180,Math.atan(Math.sinh(Math.PI*(1-2*y)))*180/Math.PI];
@@ -20,14 +20,14 @@ const STYLE0={
   fac:{text:'#ffffff',halo:'#1428e0',fs:21},
   mtn:{fill:'#20b04f',text:'#ffffff',halo:'#16843a',fs:21,tri:24},
   river:{fill:'#ffffff',line:'#79adff',text:'#1240d0',d:30,fs:19,sp:1.3},
-  expn:{fill:'#f7d21e',line:'#355b16',text:'#111111',d:28,fs:18,sp:1.25},
+  expn:{fill:'#f5cd2a',fill2:'#fffdf0',line:'#355b16',text:'#111111',d:28,fs:18,sp:1.25},
   shield:{expTop:'#d7262d',expFill:'#1d4f9e',natFill:'#1769e6',locFill:'#f3b400',locText:'#163c99',h:34},
   site:{line:'#e60012',fill:'#ffffff',text:'#e60012',fs:26,lw:5},
   compass:{fill:'#ffffff',shade:'#c9d1d8',line:'#2b2b2b',size:120},
   text:{text:'#ffffff',halo:'#1428e0',fs:21},
   scale:{text:'#ffffff',halo:'#000000',size:1}
 };
-const COLOR_LABEL={fill:'채움',text:'글자',line:'테두리',halo:'글자 외곽',expTop:'고속 윗띠',expFill:'고속 바탕',natFill:'국도 바탕',locFill:'지방도 바탕',locText:'지방도 글자',shade:'그늘'};
+const COLOR_LABEL={fill:'채움',fill2:'채움 안쪽(그라데이션)',text:'글자',line:'테두리',halo:'글자 외곽',expTop:'고속 윗띠',expFill:'고속 바탕',natFill:'국도 바탕',locFill:'지방도 바탕',locText:'지방도 글자',shade:'그늘'};
 let STYLE=loadStyle();
 function loadStyle(){const s=JSON.parse(JSON.stringify(STYLE0));try{const u=JSON.parse(localStorage.getItem('lm_style')||'null');if(u)for(const k in s)if(u[k])Object.assign(s[k],u[k])}catch(e){}return s}
 function saveStyle(){try{localStorage.setItem('lm_style',JSON.stringify(STYLE))}catch(e){}}
@@ -137,7 +137,8 @@ function pathChars(g,o,S,P){
   ch.forEach((c,i)=>{const [x,y,a]=pointAt(P,st0+i*sp);cs.push([x,y,d/2]);
     g.save();g.translate(x,y);if(o.follow)g.rotate(Math.abs(a)>Math.PI/2?a+Math.PI:a);
     g.shadowColor='rgba(0,0,0,.35)';g.shadowBlur=d*0.12;g.shadowOffsetY=d*0.05;
-    g.beginPath();g.arc(0,0,d/2,0,Math.PI*2);g.fillStyle=S.fill;g.fill();g.shadowColor='transparent';
+    let fl=S.fill;if(S.fill2){fl=g.createRadialGradient(-d*0.12,-d*0.14,d*0.04,0,0,d/2);fl.addColorStop(0,S.fill2);fl.addColorStop(0.45,S.fill2);fl.addColorStop(1,S.fill)}
+    g.beginPath();g.arc(0,0,d/2,0,Math.PI*2);g.fillStyle=fl;g.fill();g.shadowColor='transparent';
     g.lineWidth=Math.max(1.2,d*0.08);g.strokeStyle=S.line;g.stroke();
     g.fillStyle=S.text;g.font=font(fs,700);g.textAlign='center';g.textBaseline='middle';g.fillText(c,0,d*0.03);g.restore()});
   return cs}
@@ -171,8 +172,8 @@ function compass(g,o,S){
     g.beginPath();g.moveTo(0,0);g.lineTo(...tip);g.lineTo(...r);g.closePath();g.fillStyle=S.shade;g.fill();g.stroke()};
   for(let i=0;i<4;i++)pt(Math.PI/4+i*Math.PI/2,R*0.5,R*0.07);
   pt(0,R*0.72,R*0.1);pt(Math.PI,R*0.72,R*0.1);pt(-Math.PI/2,R,R*0.1);pt(Math.PI/2,R,R*0.1);
-  if(o.showN){g.font=font(R*0.32,900);g.textAlign='center';g.textBaseline='bottom';g.lineWidth=R*0.06;g.strokeStyle=S.line;g.strokeText('N',0,-R*1.02);g.fillStyle=S.fill;g.fillText('N',0,-R*1.02)}
-  g.restore();return [cx-R,cy-R*(o.showN?1.35:1),cx+R,cy+R]}
+  if(o.showN!==false){g.font=font(R*0.32,900);g.textAlign='center';g.textBaseline='bottom';g.lineWidth=R*0.06;g.strokeStyle=S.line;g.strokeText('N',0,-R*1.02);g.fillStyle=S.fill;g.fillText('N',0,-R*1.02)}
+  g.restore();return [cx-R,cy-R*(o.showN!==false?1.35:1),cx+R,cy+R]}
 /* 축척 막대 */
 function niceLen(m){const p=Math.pow(10,Math.floor(Math.log10(m)));for(const f of [5,2,1])if(f*p<=m)return f*p;return p}
 function scaleBar(g,o,S,v){const mpu=mPerUnit(v);if(!mpu)return [o.ux,o.uy,o.ux+1,o.uy+1];
@@ -310,7 +311,7 @@ function undo(){if(!H.past.length)return;H.fut.push(last);last=H.past.pop();st.o
 function redo(){if(!H.fut.length)return;H.past.push(last);last=H.fut.pop();st.objs=JSON.parse(last);after()}
 function after(){persist();draw();props();autoList()}
 let pT=0;function persist(){clearTimeout(pT);pT=setTimeout(()=>{try{localStorage.setItem('lm_proj',JSON.stringify(projData(false)))}catch(e){}},400)}
-function projData(withImg){return {v:1,sheet:st.sheet,view:st.view,base:st.base,objs:JSON.parse(snap()),imgSrc:st.imgSrc,credit:st.credit,img:withImg?st.imgData:undefined}}
+function projData(withImg){return {v:1,locked:!!st.locked,sheet:st.sheet,view:st.view,base:st.base,objs:JSON.parse(snap()),imgSrc:st.imgSrc,credit:st.credit,img:withImg?st.imgData:undefined}}
 
 /* ---------- 객체 만들기 ---------- */
 function mk(type,props){const o=Object.assign({id:uid(),type,text:TYPES[type].def,size:1},props);
@@ -342,6 +343,7 @@ cv.addEventListener('pointerdown',e=>{if(e.button&&e.button!==0)return;cv.setPoi
   const h=hitObj(ux,uy);
   if(h){st.sel=h.o.id;drag={kind:'obj',o:h.o,h:h.h,part:h.part,u0:[ux,uy],m0:[mx,my],orig:JSON.parse(JSON.stringify(h.o,(k,v)=>k.startsWith('_')?undefined:v)),moved:false};cv.classList.add('move');props();autoList();draw();return}
   if(st.sel){st.sel=null;props();autoList()}
+  if(st.locked){draw();return}
   drag={kind:'pan',c:[e.clientX,e.clientY],v0:{...st.view},moved:false};cv.classList.add('grabbing');draw()});
 cv.addEventListener('pointermove',e=>{const [ux,uy]=evU(e);
   if(st.draft){st.draft.hover=fromU(st.view,ux,uy);sched();return}
@@ -358,8 +360,8 @@ cv.addEventListener('pointermove',e=>{const [ux,uy]=evU(e);
   sched()});
 cv.addEventListener('pointerup',()=>{if(drag&&drag.kind==='obj'&&drag.moved){commit();props()}if(drag&&drag.kind==='pan')persist();drag=null;cv.classList.remove('grabbing','move')});
 cv.addEventListener('dblclick',e=>{if(st.draft){finishDraft();e.preventDefault()}});
-cv.addEventListener('wheel',e=>{e.preventDefault();const [ux,uy]=evU(e);zoomAt(ux,uy,-e.deltaY*0.0022)},{passive:false});
-function zoomAt(ux,uy,dz){const v=st.view;const [mx,my]=fromU(v,ux,uy);const lim=isGeo()?[5,19.6]:[v.zmin??-3,(v.zmin??0)+6];v.z=clamp(v.z+dz,lim[0],lim[1]);
+cv.addEventListener('wheel',e=>{if(st.locked)return;e.preventDefault();const [ux,uy]=evU(e);zoomAt(ux,uy,-e.deltaY*0.0022)},{passive:false});
+function zoomAt(ux,uy,dz){if(st.locked)return;const v=st.view;const [mx,my]=fromU(v,ux,uy);const lim=isGeo()?[5,19.6]:[v.zmin??-3,(v.zmin??0)+6];v.z=clamp(v.z+dz,lim[0],lim[1]);
   v.x=mx-(ux-W0/2)/wsz(v);v.y=my-(uy-st.H0/2)/wsz(v);sched();persist()}
 $('zin').onclick=()=>zoomAt(W0/2,st.H0/2,0.5);$('zout').onclick=()=>zoomAt(W0/2,st.H0/2,-0.5);
 function finishDraft(){const d=st.draft;st.draft=null;if(d&&d.pts.length>=2){const o=mk(d.type,{pts:d.pts});st.objs.push(o);st.sel=o.id;commit();props();const ti=$('p_text');if(ti){ti.focus();ti.select()}}setMode('select');draw()}
@@ -420,7 +422,7 @@ function props(){const o=st.objs.find(x=>x.id===st.sel);const P=$('props');if(!o
     (o.shape==='rect'?`<label class="f">세로/가로 비</label><input type="range" id="p_ry" min="0.3" max="3" step="0.05" value="${o.ry||1}">`:'')+
     (m?`<p class="note">원 반지름 약 ${Math.round(o.r*wsz(st.view)*m)} m · 테두리의 파란 점을 끌어 크기를 바꿉니다. 제목 상자는 따로 끌어 옮깁니다.</p>`:'')+
     `<label style="font-size:13px;display:flex;gap:4px;align-items:center;margin-top:6px"><input type="checkbox" id="p_nolead" ${o.noLead?'checked':''}>지시선 없애기</label>`}
-  if(o.type==='compass')h+=`<label style="font-size:13px;display:flex;gap:4px;align-items:center;margin-top:6px"><input type="checkbox" id="p_n" ${o.showN?'checked':''}>N 글자 넣기</label>`;
+  if(o.type==='compass')h+=`<label style="font-size:13px;display:flex;gap:4px;align-items:center;margin-top:6px"><input type="checkbox" id="p_n" ${o.showN!==false?'checked':''}>N(북쪽) 글자 넣기</label>`;
   if(o.type==='text')h+=`<div class="colors" style="margin-top:8px"><label>글자<input type="color" id="p_col" value="${o.col||STYLE.text.text}"></label><label>외곽<input type="color" id="p_halo" value="${o.halo||STYLE.text.halo}"></label></div>`;
   h+=`<div class="row" style="margin-top:12px"><button class="btn sm" id="p_dup">복제</button><button class="btn sm" id="p_up">맨 앞으로</button><button class="btn sm" id="p_del" style="border-color:#e60012;color:#e60012">지우기</button></div>`;
   P.innerHTML=h;
@@ -475,6 +477,9 @@ $('wcm').oninput=expInfo;$('dpi').onchange=expInfo;
 $('credit').onchange=e=>{st.credit=e.target.checked;updStrip();persist()};
 $('savePng').onclick=savePng;
 $('copySrc').onclick=async()=>{const t=sources();try{await navigator.clipboard.writeText(t);setStat('출처 문구를 복사했습니다: '+t)}catch(e){prompt('아래 문구를 복사하세요',t)}};
+function setLock(on){st.locked=!!on;const b=$('lockBtn');b.classList.toggle('fill',st.locked);b.textContent=st.locked?'🔒 지도 고정됨':'🔓 지도 고정';b.title=st.locked?'눌러서 풀기: 지도를 끌어 옮기고 휠로 확대할 수 있게 됩니다':'지도 이동·확대를 막고 글자·기호만 움직입니다';
+  $('zin').disabled=$('zout').disabled=st.locked;cv.classList.toggle('locked',st.locked);if(st.locked)setStat('지도를 고정했습니다. 글자·기호만 움직입니다.');persist()}
+$('lockBtn').onclick=()=>setLock(!st.locked);
 $('undo').onclick=undo;$('redo').onclick=redo;
 $('saveProj').onclick=()=>download(new Blob([JSON.stringify(projData(true))],{type:'application/json'}),'위치도_작업.json');
 $('openProj').onclick=()=>$('projFile').click();
@@ -483,7 +488,7 @@ $('clearAll').onclick=()=>{if(!st.objs.length||!confirm('지도 위의 글자와
 function loadProj(j){if(!j||!j.objs)return;st.sheet=j.sheet||st.sheet;st.H0=W0*st.sheet[1]/st.sheet[0];st.view=j.view||st.view;st.objs=j.objs;st.imgSrc=j.imgSrc||'';st.credit=j.credit!==false;
   $('credit').checked=st.credit;$('imgSrc').value=st.imgSrc;const sv=st.sheet.join('x');if([...$('sheetSel').options].some(o=>o.value===sv))$('sheetSel').value=sv;$('wcm').value=st.sheet[0]/10;
   if(j.img){const im=new Image();im.onload=()=>{st.img=im;st.imgData=j.img;draw()};im.src=j.img}
-  setBase(j.base||'sat',true);last=snap();props();autoList();draw()}
+  setBase(j.base||'sat',true);setLock(j.locked);last=snap();props();autoList();draw()}
 
 /* ---------- 주소 찾기 (읍면동 대표점 색인, 서버 전송 없음) ---------- */
 const ADDR=(()=>{
@@ -524,7 +529,7 @@ const ADDR=(()=>{
 })();
 function goTo(lon,lat,z,withSite){const [x,y]=merc(lon,lat);st.view.x=x;st.view.y=y;st.view.z=z;
   if(withSite){let s=st.objs.find(o=>o.type==='site');if(!s){s=mk('site',{x,y});st.objs.push(s)}else{s.x=x;s.y=y}st.sel=s.id;commit();props()}draw();persist()}
-function addrPlace(r,list){st.addrHit=r.level==='emd'?r:null;goTo(r.lon,r.lat,r.level==='sgg'?13:15,r.level!=='sgg');
+function addrPlace(r,list){st.addrHit=r.level==='emd'?r:null;goTo(r.lon,r.lat,r.level==='sgg'?13:15,r.level!=='sgg');prefetch();
   if(list)document.querySelectorAll('#addrres button[data-k]').forEach(b=>b.setAttribute('aria-pressed',String(list[+b.dataset.k]===r)))}
 function addrShow(list,q,note){const box=$('addrres');box.hidden=false;
   box.innerHTML=(note?`<span>${note}</span>`:'')+(list.length>1?'<span>후보:</span>'+list.map((r,k)=>`<button type="button" data-k="${k}" aria-pressed="${k===0}">${esc(r.label)}</button>`).join(''):'')+
@@ -541,7 +546,7 @@ async function addrGo(){const q=$('addr').value.trim();if(!q)return;
   const tie=list[1]&&list[1].score===list[0].score&&list[1].level===list[0].level;
   addrShow(list,q,tie?'같은 이름이 여러 곳 있어 첫 후보로 갔습니다. 맞는 곳을 고르세요.':list[0].level==='sgg'?'시군구 대표점으로 갔습니다.':'읍면동 대표점에 과업위치 원을 놓았습니다(실제 자리와 수 km 다를 수 있음). 원을 끌어 맞추세요.')}
 $('addrgo').onclick=addrGo;$('addr').addEventListener('keydown',e=>{if(e.key==='Enter')addrGo()});
-$('goXY').onclick=()=>{const la=parseFloat($('lat').value),lo=parseFloat($('lon').value);if(!(la>32.5&&la<39&&lo>124&&lo<131.5)){alert('위도 32.5~39, 경도 124~131.5 범위의 십진수 좌표를 넣으세요.');return}goTo(lo,la,15,true)};
+$('goXY').onclick=()=>{const la=parseFloat($('lat').value),lo=parseFloat($('lon').value);if(!(la>32.5&&la<39&&lo>124&&lo<131.5)){alert('위도 32.5~39, 경도 124~131.5 범위의 십진수 좌표를 넣으세요.');return}goTo(lo,la,15,true);prefetch()};
 
 /* ---------- 자동 채우기 ---------- */
 function measureAll(){const c=document.createElement('canvas');c.width=c.height=2;const g=c.getContext('2d');for(const o of st.objs)if(!o.hidden)renderObj(g,o,st.view)}
@@ -552,11 +557,21 @@ function bbOf(o){const c=document.createElement('canvas').getContext('2d');rende
 function placeFree(o,cands,taken){for(const [x,y] of cands){Object.assign(o,{x,y});const b=bbOf(o);if(inSheet(b)&&!taken.some(t=>ovl(b,t))){taken.push(b);return true}}
   Object.assign(o,{x:cands[0][0],y:cands[0][1]});o.hidden=true;return false}
 function bboxGeo(){const [x0,y0]=fromU(st.view,0,0),[x1,y1]=fromU(st.view,W0,st.H0);const [w,n]=unmerc(x0,y0),[e,s]=unmerc(x1,y1);return {s,w,n,e}}
-async function overpass(q){let err;for(const u of OVERPASS){try{const ac=new AbortController();const t=setTimeout(()=>ac.abort(),45000);
-  const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ac.signal});clearTimeout(t);
-  if(r.ok)return await r.json();err=new Error('Overpass '+r.status)}catch(e){err=e}}throw err}
+/* 여러 Overpass 서버에 동시에 묻고 먼저 온 답을 쓴다(나머지는 끊음) */
+async function overpass(q){const acs=OVERPASS.map(()=>new AbortController());const t=setTimeout(()=>acs.forEach(a=>a.abort()),45000);
+  try{return await Promise.any(OVERPASS.map((u,i)=>fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:acs[i].signal})
+      .then(async r=>{if(!r.ok)throw new Error('Overpass '+r.status);const j=await r.json();acs.forEach((a,k)=>{if(k!==i)a.abort()});return j})))}
+  catch(e){throw (e.errors&&e.errors[0])||e}finally{clearTimeout(t)}}
+/* 받은 범위 저장: 화면이 그 안에 들어 있으면 다시 받지 않는다 */
+const OC=[];
+const inBox=(a,b)=>a.s>=b.s&&a.n<=b.n&&a.w>=b.w&&a.e<=b.e;
+function grow(b,f){const dy=(b.n-b.s)*(f-1)/2,dx=(b.e-b.w)*(f-1)/2;return {s:b.s-dy,n:b.n+dy,w:b.w-dx,e:b.e+dx}}
+function osmData(b){const hit=OC.find(c=>inBox(b,c.b));if(hit)return hit.p;const big=grow(b,1.5);
+  const p=overpass(oqlQuery(big)).catch(e=>{OC.splice(OC.indexOf(ent),1);throw e});const ent={b:big,p};OC.push(ent);if(OC.length>6)OC.shift();return p}
+/* 위치를 찾으면 미리 받아 둔다 */
+function prefetch(){if(!isGeo()||st.view.z<12.5)return;const b=bboxGeo();osmData(b).catch(()=>{})}
 function oqlQuery(b){const bb=`${b.s},${b.w},${b.n},${b.e}`;return `[out:json][timeout:40];
-(way["highway"~"^(motorway|trunk|primary|secondary)$"](${bb});way["waterway"~"^(river|stream|canal)$"]["name"](${bb}););out geom qt;
+(way["highway"~"^(motorway|trunk|primary|secondary)$"](${bb});way["waterway"~"^(river|stream|canal)$"]["name"](${bb}););out tags geom(${bb}) qt;
 (node["natural"="peak"]["name"](${bb});nwr["amenity"~"^(school|townhall|fire_station|police|university|college)$"]["name"](${bb});nwr["office"="government"]["name"](${bb});nwr["railway"="station"]["name"](${bb});nwr["landuse"="industrial"]["name"](${bb});nwr["natural"="water"]["name"](${bb});nwr["water"="reservoir"]["name"](${bb}););out center tags qt;`}
 const nm=t=>(t&&(t['name:ko']||t.name)||'').trim();
 /* 같은 이름/번호의 선분을 끝점으로 이어 붙인다 */
@@ -592,7 +607,8 @@ async function autoFill(){
     if(want.comp&&!st.objs.some(o=>o.type==='compass')){const c=mk('compass',{auto:true,ux:W0-80,uy:85});add.push(c);taken.push(bbOf(c))}
     if(want.scale&&!st.objs.some(o=>o.type==='scale')){const c=mk('scale',{auto:true,ux:30,uy:st.H0-30});add.push(c);taken.push(bbOf(c))}
     let data={elements:[]};const needOsm=want.road||want.expn||want.river||want.mtn||want.fac;
-    if(needOsm){stat.textContent='OpenStreetMap에서 화면 안 도로·하천·지명을 가져오는 중…';data=await overpass(oqlQuery(bboxGeo()))}
+    if(needOsm){const t0=Date.now();const tick=setInterval(()=>stat.textContent=`OpenStreetMap에서 화면 안 도로·하천·지명을 가져오는 중… ${Math.round((Date.now()-t0)/1000)}초`,500);
+      try{data=await osmData(bboxGeo())}finally{clearInterval(tick)}}
     const E=data.elements||[];
     const geoU=el=>(el.geometry||[]).map(p=>{const [x,y]=merc(p.lon,p.lat);return toU(v,x,y)});
     const fromUm=P=>P.map(p=>fromU(v,p[0],p[1]));
