@@ -88,6 +88,7 @@ footer{max-width:1280px;margin:0 auto;padding:0 20px 40px;font-size:13px;color:v
 footer li{margin:3px 0}
 @media (prefers-color-scheme:dark){.warn{background:#f5ff80;color:#000;border-color:#000}}
 .fachart{position:relative;margin:8px 0 0}.fachart svg{display:block;width:100%;height:auto}.fatip{position:absolute;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--hard);border-radius:6px;padding:3px 8px;font:500 12px var(--mono);white-space:nowrap;display:none}
+.tpbasic{border:1px dashed var(--hard);border-radius:8px;padding:10px 12px;margin:8px 0 4px;font-size:14px}a.btn{text-decoration:none;display:inline-block}
 </style>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6649739937302842" crossorigin="anonymous"></script>
 </head>
@@ -149,6 +150,9 @@ footer li{margin:3px 0}
   <div class="card" id="tpCard">
     <h2>내 한글 양식에 채우기 (HWPX)</h2>
     <p class="note" style="margin-top:0">쓰던 보고서 양식(.hwpx)의 숫자 자리에 <code class="mono">{{S_적용}}</code> 같은 표시를 넣어 두면 이 페이지의 계산값으로 채운 한글 파일을 내려받습니다. 양식 안 지도 그림은 재현주기를 골라 새 삽도로 바꿀 수 있습니다. 파일은 브라우저 안에서만 처리하고 어디에도 보내지 않습니다.</p>
+    <div class="tpbasic"><b>기본 양식으로 바로 받기</b> — 이 페이지에 들어 있는 보고서 양식(내진등급 → S 두 방법 → 지반·Fa 그래프 → amax·kh)에 계산값과 지도·그래프 삽도를 채워 한글 파일로 내려받습니다.
+      <div class="exp" style="margin-top:6px"><button class="btn fill" id="tpBasic" disabled>기본 양식으로 채워 받기</button><a class="btn" href="templates/seismic-basic.hwpx" download="비탈면_지진계수_기본양식.hwpx">빈 기본 양식 받기</a></div></div>
+    <p class="note" style="margin:10px 0 4px">내가 쓰던 양식이 따로 있으면 아래에 넣으세요.</p>
     <div class="drop" id="tpDrop">여기에 .hwpx 양식을 끌어 놓거나 눌러서 고르세요<input id="tpFile" type="file" accept=".hwpx" hidden></div>
     <div id="tpInfo"></div>
     <div class="exp"><button class="btn fill" id="tpGo" disabled>채워서 내려받기</button></div>
@@ -439,7 +443,7 @@ function compute(){
   const site=$('site').value,ratio=parseFloat($('ratio').value),okSite=site&&site!=='S6';
   const fa=S!=null&&okSite?faOf(site,S):null,faZ=zi!=null&&okSite?faOf(site,zi):null,faM=okSite?faOf(site,Sm):null;
   $('faTable').querySelector('tbody').innerHTML=['S2','S3','S4','S5'].map(s=>`<tr class="${s===site?'sel':''}"><td>${s}</td><td>${FA[s][0]}</td><td>${FA[s][1]}</td><td>${FA[s][2]}</td><td>${s===site&&fa!=null?fa.toFixed(3):''}</td></tr>`).join('')+`<tr class="${site==='S1'?'sel':''}"><td>S1</td><td colspan="3">증폭 없음 (암반)</td><td>${site==='S1'?'1.000':''}</td></tr>`;
-  drawFa(okSite?site:null,S,fa);
+  drawFa(okSite?site:null,S,fa);$('tpBasic').disabled=false;
   const amax=fa!=null?S*fa:null,kh=amax!=null&&ratio>=0?ratio*amax:null;
   $('outS').textContent=fx(S,n);$('outA').textContent=fx(amax,n);$('outK').textContent=fx(kh,n);
   // side-by-side table in the sample report's layout
@@ -595,9 +599,10 @@ function drawFa(site,S,fa){faState={site,S,fa};const dark=matchMedia('(prefers-c
     tip.style.display='block';tip.textContent=`S=${s.toFixed(3)}g → Fa=${faOf(site,s).toFixed(3)}`;tip.style.left=Math.min(r.width-170,(e.clientX-r.left)+12)+'px';tip.style.top=((e.clientY-r.top)-30)+'px'};
   svg.onpointerleave=()=>tip.style.display='none';}
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>drawFa(faState.site,faState.S,faState.fa));
-$('expFa').onclick=()=>{const s=faSvg(faState.site,faState.S,faState.fa,false,true);const img=new Image();
-  img.onload=()=>{const k=3,c=document.createElement('canvas');c.width=640*k;c.height=420*k;const x=c.getContext('2d');x.scale(k,k);x.drawImage(img,0,0);save(c,`지반증폭계수_Fa_보간_${faState.site||'전체'}${faState.S!=null?'_S'+faState.S.toFixed(3):''}.png`)};
-  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)};
+function faCanvas(){return new Promise((ok,no)=>{const s=faSvg(faState.site,faState.S,faState.fa,false,true);const img=new Image();
+  img.onload=()=>{const k=3,c=document.createElement('canvas');c.width=640*k;c.height=420*k;const x=c.getContext('2d');x.scale(k,k);x.drawImage(img,0,0);ok(c)};img.onerror=()=>no(new Error('Fa 그래프를 그리지 못했습니다'));
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)})}
+$('expFa').onclick=()=>faCanvas().then(c=>save(c,`지반증폭계수_Fa_보간_${faState.site||'전체'}${faState.S!=null?'_S'+faState.S.toFixed(3):''}.png`));
 drawFa(null,null,null);
 const fname=(rp,mode)=>`지진위험지도_${rp}년_${mode==='all'?'전국':mode==='view'?'화면':'주변'}_${st.site.lat.toFixed(3)}_${st.site.lon.toFixed(3)}.png`;
 $('expNear').onclick=()=>save(figure(st.rp,'near'),fname(st.rp,'near'));
@@ -675,6 +680,7 @@ function picsOf(doc){
       const w=+(cs&&cs.getAttribute('width'))||+(sz&&sz.getAttribute('width'))||1,h=+(cs&&cs.getAttribute('height'))||+(sz&&sz.getAttribute('height'))||1;
       let guess='';const m=cm.replace(/,/g,'').match(/\{\{\s*지도_?(\d+)\s*\}\}|(\d{3,4})\s*년/);if(m){const v=+(m[1]||m[2]);if(RP_LIST.includes(v))guess=v+':full'}
       if(/\{\{\s*지도\s*\}\}/.test(cm))guess='apply:full';
+      if(/\{\{\s*Fa\s*그래프\s*\}\}/.test(cm))guess='fa';
       out.push({pic,file,cm,w,h,guess,ext:(file&&(file.name.match(/\.(\w+)$/)||[])[1]||'').toLowerCase()});
     }}
   return out;
@@ -689,7 +695,7 @@ function tpRefresh(){
   else h+=`<div class="warn">양식에 {{ }} 표시가 없습니다. 숫자 자리에 아래 "쓸 수 있는 표시"를 넣어 저장한 뒤 다시 넣어 주세요. 그림만 바꾸려면 그대로 진행해도 됩니다.</div>`;
   if(tp.pics.length){
     const opt=(val,txt)=>`<option value="${val}">${txt}</option>`;
-    const opts=opt('','그대로 둠')+['apply',...RP_LIST].map(r=>{const nm=r==='apply'?'적용 재현주기':r.toLocaleString()+'년';return opt(r+':full',`원본 지도 전체 · ${nm}`)+opt(r+':near',`원본 지도 주변 · ${nm}`)}).join('');
+    const opts=opt('','그대로 둠')+opt('fa','Fa 직선보간 그래프')+['apply',...RP_LIST].map(r=>{const nm=r==='apply'?'적용 재현주기':r.toLocaleString()+'년';return opt(r+':full',`원본 지도 전체 · ${nm}`)+opt(r+':near',`원본 지도 주변 · ${nm}`)}).join('');
     h+=`<div class="pics">${tp.pics.map((p,i)=>`<figure><img id="tpImg${i}" alt=""><div class="note" title="${p.cm.replace(/"/g,'&quot;')}">그림 ${i+1}${p.cm?' · '+p.cm.replace(/^그림입니다\.\s*/,'').slice(0,40):''}</div><select data-i="${i}">${opts}</select></figure>`).join('')}</div>`;
   }
   $('tpInfo').innerHTML=h;
@@ -726,14 +732,14 @@ async function tpFill(){
     const sels=[...document.querySelectorAll('#tpInfo .pics select')];let nPic=0;
     for(const sel of sels){const p=pics[+sel.dataset.i];if(!sel.value||!p||!p.file)continue;
       let [r,mode]=sel.value.split(':');const rp=r==='apply'?+$('grade').value:+r;
-      const fig=await figureOrig(rp,mode);
+      const fig=r==='fa'?await faCanvas():await figureOrig(rp,mode);
       // fit into the picture's frame (contain, white padding) at ~300 dpi of its printed size
       const ar=p.w/p.h,Wp=Math.round(Math.min(2400,Math.max(900,p.w/7200*300))),Hp=Math.round(Wp/ar);
       const cv=document.createElement('canvas');cv.width=Wp;cv.height=Hp;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,Wp,Hp);
       const s=Math.min(Wp/fig.width,Hp/fig.height),dw=fig.width*s,dh=fig.height*s;x.imageSmoothingQuality='high';x.drawImage(fig,(Wp-dw)/2,(Hp-dh)/2,dw,dh);
       p.file.data=await toBytes(cv,p.ext==='png'?'image/png':'image/jpeg',0.92);
       setPic(p.pic,Wp,Hp);
-      const cm=p.pic.getElementsByTagNameNS(HP,'shapeComment')[0];if(cm)cm.textContent=`국가지진위험지도 평균재현주기 ${rp}년 (원본 위 과업 위치 표시)`;
+      const cm=p.pic.getElementsByTagNameNS(HP,'shapeComment')[0];if(cm)cm.textContent=r==='fa'?`지반증폭계수 Fa 직선보간 (${faState.site||''}, S=${faState.S!=null?faState.S.toFixed(3):''}g)`:`국가지진위험지도 평균재현주기 ${rp}년 (원본 위 과업 위치 표시)`;
       nPic++}
     const out=await window.TPL.fill(doc,{vars:st.vals,blankUnknown:true});
     const a=document.createElement('a');a.href=URL.createObjectURL(out.blob);a.download=tp.name.replace(/\.hwpx$/i,'')+'_채움.hwpx';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800);
@@ -749,6 +755,11 @@ $('tpFile').addEventListener('change',()=>{const f=$('tpFile').files[0];if(f)tpO
 ['dragleave','drop'].forEach(ev=>$('tpDrop').addEventListener(ev,e=>{e.preventDefault();$('tpDrop').classList.remove('over')}));
 $('tpDrop').addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)tpOpen(f)});
 $('tpGo').onclick=tpFill;
+$('tpBasic').onclick=async()=>{const b=$('tpBasic');b.disabled=true;$('tpMsg').dataset.k='';$('tpMsg').textContent='기본 양식을 불러오는 중…';
+  try{const r=await fetch('templates/seismic-basic.hwpx');if(!r.ok)throw new Error('기본 양식을 받지 못했습니다');
+    await tpOpen(new File([await r.blob()],'비탈면_지진계수_'+((st.vals&&st.vals.시군구)||'산정')+'.hwpx'));if(tp.doc)await tpFill()}
+  catch(e){$('tpMsg').textContent='채우지 못했습니다: '+e.message}
+  b.disabled=!st.site};
 function scanGrid(){const out={};for(const rp of RP_LIST){let n=0,over=0,under80=0,mx=null;const list=[];
   for(let lat=33.1;lat<=38.6;lat+=0.04)for(let lon=124.6;lon<=131;lon+=0.05){const f=findSgg(lon,lat);if(!f)continue;const z=zoneOf(f),zi=ZONE_Z[z]*RISK[rp],S=interp(rp,lon,lat).S;n++;if(S>zi+1e-9){over++;if(list.length<400)list.push(sidoOf(f.code)+' '+f.name)}if(S<0.8*zi)under80++;const d=S-zi;if(!mx||d>mx.d)mx={d,lon,lat,S,zi,place:sidoOf(f.code)+' '+f.name}}
   const cnt={};list.forEach(k=>cnt[k]=(cnt[k]||0)+1);out[rp]={n,over,under80,mx,places:Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,25)}}return out}
