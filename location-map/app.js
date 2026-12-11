@@ -21,13 +21,13 @@ const STYLE0={
   mtn:{fill:'#20b04f',text:'#ffffff',halo:'#16843a',fs:21,tri:24},
   river:{fill:'#ffffff',line:'#79adff',text:'#1240d0',d:30,fs:19,sp:1.3},
   expn:{fill:'#f5cd2a',fill2:'#fffdf0',line:'#355b16',text:'#111111',d:28,fs:18,sp:1.25},
-  shield:{expTop:'#d7262d',expFill:'#1d4f9e',natFill:'#1769e6',locFill:'#f3b400',locText:'#163c99',h:34},
+  shield:{expTop:'#c8102e',expFill:'#1f4fb5',natFill:'#0f4fc4',cityFill:'#ffffff',cityLine:'#14285c',locFill:'#ffd200',locText:'#14285c',h:34},
   site:{line:'#e60012',fill:'#ffffff',text:'#e60012',fs:26,lw:5},
   compass:{fill:'#ffffff',shade:'#c9d1d8',line:'#2b2b2b',size:120},
   text:{text:'#ffffff',halo:'#1428e0',fs:21},
   scale:{text:'#ffffff',halo:'#000000',size:1}
 };
-const COLOR_LABEL={fill:'채움',fill2:'채움 안쪽(그라데이션)',text:'글자',line:'테두리',halo:'글자 외곽',expTop:'고속 윗띠',expFill:'고속 바탕',natFill:'국도 바탕',locFill:'지방도 바탕',locText:'지방도 글자',shade:'그늘'};
+const COLOR_LABEL={fill:'채움',fill2:'채움 안쪽(그라데이션)',text:'글자',line:'테두리',halo:'글자 외곽',expTop:'고속 윗띠',expFill:'고속 바탕',natFill:'국도 바탕',locFill:'지방도 바탕',locText:'지방도 글자',cityFill:'시도·군도 바탕',cityLine:'시도·군도 테두리·글자',shade:'그늘'};
 let STYLE=loadStyle();
 function loadStyle(){const s=JSON.parse(JSON.stringify(STYLE0));try{const u=JSON.parse(localStorage.getItem('lm_style')||'null');if(u)for(const k in s)if(u[k])Object.assign(s[k],u[k])}catch(e){}return s}
 function saveStyle(){try{localStorage.setItem('lm_style',JSON.stringify(STYLE))}catch(e){}}
@@ -146,20 +146,29 @@ function pathChars(g,o,S,P){
 function shield(g,o,S,cx,cy){
   const h=S.h*(o.size||1),txt=String(o.text||'').trim(),n=txt.length;const kind=o.kind||'nat';
   g.save();g.translate(cx,cy);g.rotate((o.rot||0)*Math.PI/180);g.lineJoin='round';let hw,hh;
-  if(kind==='exp'){const w=h*(n>=3?1.02:0.9);hw=w/2;hh=h/2;
-    const P=()=>{g.beginPath();g.moveTo(-w/2,-h*0.36);g.quadraticCurveTo(-w*0.25,-h*0.56,0,-h*0.4);g.quadraticCurveTo(w*0.25,-h*0.56,w/2,-h*0.36);
-      g.lineTo(w/2,-h*0.02);g.quadraticCurveTo(w*0.47,h*0.32,0,h/2);g.quadraticCurveTo(-w*0.47,h*0.32,-w/2,-h*0.02);g.closePath()};
-    P();g.lineWidth=h*0.2;g.strokeStyle='#222';g.stroke();g.lineWidth=h*0.12;g.strokeStyle='#fff';g.stroke();
-    g.fillStyle=S.expFill;g.fill();g.save();P();g.clip();g.fillStyle=S.expTop;g.fillRect(-w,-h,2*w,h*0.73);g.fillStyle='#fff';g.fillRect(-w,-h*0.27,2*w,h*0.045);g.restore();
-    g.fillStyle='#fff';g.font=font(h*(n>=3?0.44:0.5),900);g.textAlign='center';g.textBaseline='middle';g.fillText(txt,0,h*0.08)}
-  else if(kind==='nat'){const rx=h*(n>=3?0.98:n===2?0.82:0.7),ry=h*0.46;hw=rx;hh=ry;
-    g.beginPath();g.ellipse(0,0,rx,ry,0,0,Math.PI*2);g.lineWidth=h*0.2;g.strokeStyle='#222';g.stroke();g.lineWidth=h*0.12;g.strokeStyle='#fff';g.stroke();g.fillStyle=S.natFill;g.fill();
-    g.beginPath();g.ellipse(0,0,rx-h*0.1,ry-h*0.1,0,0,Math.PI*2);g.lineWidth=h*0.035;g.strokeStyle='rgba(255,255,255,.9)';g.stroke();
-    g.fillStyle='#fff';g.font=font(h*0.52,900);g.textAlign='center';g.textBaseline='middle';g.fillText(txt,0,h*0.03)}
-  else{const w=h*(0.6+0.36*Math.max(2,n)),hh2=h*0.82;hw=w/2;hh=hh2/2;
-    rrect(g,-w/2,-hh2/2,w,hh2,hh2*0.5);g.lineWidth=h*0.18;g.strokeStyle='#222';g.stroke();g.lineWidth=h*0.1;g.strokeStyle='#fff';g.stroke();g.fillStyle=S.locFill;g.fill();
-    rrect(g,-w/2+h*0.09,-hh2/2+h*0.09,w-h*0.18,hh2-h*0.18,hh2*0.4);g.lineWidth=h*0.05;g.strokeStyle=S.locText;g.stroke();
-    g.fillStyle=S.locText;g.font=font(h*0.46,900);g.textAlign='center';g.textBaseline='middle';g.fillText(txt,0,h*0.03)}
+  const num=(sz,col,y)=>{g.fillStyle=col;g.font=font(sz,700);g.textAlign='center';g.textBaseline='middle';g.fillText(txt,0,y)};
+  const edge=(lw)=>{g.save();g.shadowColor='rgba(0,0,0,.45)';g.shadowBlur=h*0.12;g.shadowOffsetY=h*0.04;g.lineWidth=lw;g.strokeStyle='#fff';g.stroke();g.restore()};
+  if(kind==='exp'){/* 빨간 물결 윗띠 + 흰 틈 + 파란 방패 */
+    const w=h*(n>=3?1.0:0.86);hw=w/2;hh=h/2;const top=-h/2,cap=h*0.25,gap=h*0.06;
+    const body=()=>{g.beginPath();g.moveTo(-w/2,top+cap+gap);g.lineTo(w/2,top+cap+gap);g.lineTo(w/2,h*0.08);g.bezierCurveTo(w/2,h*0.3,w*0.22,h*0.4,0,h/2);g.bezierCurveTo(-w*0.22,h*0.4,-w/2,h*0.3,-w/2,h*0.08);g.closePath()};
+    const capP=()=>{g.beginPath();g.moveTo(-w/2,top+cap);g.lineTo(-w/2,top+h*0.07);g.quadraticCurveTo(-w*0.25,top-h*0.05,0,top+h*0.06);g.quadraticCurveTo(w*0.25,top-h*0.05,w/2,top+h*0.07);g.lineTo(w/2,top+cap);g.closePath()};
+    g.beginPath();g.moveTo(-w/2,top+h*0.07);g.quadraticCurveTo(-w*0.25,top-h*0.05,0,top+h*0.06);g.quadraticCurveTo(w*0.25,top-h*0.05,w/2,top+h*0.07);g.lineTo(w/2,h*0.08);g.bezierCurveTo(w/2,h*0.3,w*0.22,h*0.4,0,h/2);g.bezierCurveTo(-w*0.22,h*0.4,-w/2,h*0.3,-w/2,h*0.08);g.closePath();
+    edge(h*0.12);g.fillStyle='#fff';g.fill();
+    capP();g.fillStyle=S.expTop;g.fill();body();g.fillStyle=S.expFill;g.fill();
+    num(h*(n>=3?0.44:0.54),'#fff',h*0.12)}
+  else if(kind==='nat'){/* 파란 타원 */
+    const rx=h*(n>=3?1.0:n===2?0.82:0.66),ry=h*0.44;hw=rx;hh=ry;
+    g.beginPath();g.ellipse(0,0,rx,ry,0,0,Math.PI*2);edge(h*0.1);g.fillStyle=S.natFill;g.fill();
+    num(h*0.56,'#fff',h*0.03)}
+  else if(kind==='city'){/* 흰 팔각형 + 남색 테두리 */
+    const w=h*(0.62+0.3*Math.max(2,n)),hh2=h*0.82,c=hh2*0.3;hw=w/2;hh=hh2/2;
+    g.beginPath();g.moveTo(-w/2+c,-hh2/2);g.lineTo(w/2-c,-hh2/2);g.lineTo(w/2,-hh2/2+c);g.lineTo(w/2,hh2/2-c);g.lineTo(w/2-c,hh2/2);g.lineTo(-w/2+c,hh2/2);g.lineTo(-w/2,hh2/2-c);g.lineTo(-w/2,-hh2/2+c);g.closePath();
+    edge(h*0.1);g.fillStyle=S.cityFill;g.fill();g.lineWidth=h*0.07;g.strokeStyle=S.cityLine;g.stroke();
+    num(h*0.5,S.cityLine,h*0.03)}
+  else{/* 노란 직사각형 */
+    const w=h*(0.6+0.34*Math.max(2,n)),hh2=h*0.74;hw=w/2;hh=hh2/2;
+    g.beginPath();g.rect(-w/2,-hh2/2,w,hh2);edge(h*0.1);g.fillStyle=S.locFill;g.fill();
+    num(h*0.54,S.locText,h*0.03)}
   g.restore();return bbRot(cx,cy,hw+h*0.1,hh+h*0.1,(o.rot||0)*Math.PI/180)}
 /* 8방위 나침반 */
 function compass(g,o,S){
@@ -382,10 +391,10 @@ function dupSel(){const o=st.objs.find(x=>x.id===st.sel);if(!o)return;const c=JS
   if(c.pts)c.pts=c.pts.map(p=>[p[0]+d,p[1]+d]);else if(c.ux!=null){c.ux+=20;c.uy+=20}else{c.x+=d;c.y+=d}st.objs.push(c);st.sel=c.id;commit();after()}
 
 /* ---------- 팔레트 ---------- */
-const PAL=['sigun','emd','fac','mtn','river','expn','shield:exp','shield:nat','shield:loc','site','compass','scale','text'];
-const PAL_NAME={'shield:exp':'고속국도 표지','shield:nat':'일반국도 표지','shield:loc':'지방도 표지'};
+const PAL=['sigun','emd','fac','mtn','river','expn','shield:exp','shield:nat','shield:loc','shield:city','site','compass','scale','text'];
+const PAL_NAME={'shield:exp':'고속국도 표지','shield:nat':'일반국도 표지','shield:loc':'지방도 표지','shield:city':'시도·군도 표지'};
 function palPreview(c,key){const d=window.devicePixelRatio||1,w=c.clientWidth||120,h=30;c.width=w*d;c.height=h*d;const g=c.getContext('2d');const k=d*0.62;g.setTransform(k,0,0,k,0,0);
-  const W=w/0.62,Hh=h/0.62,cx=W/2,cy=Hh/2;const [t,kind]=key.split(':');const o={type:t,text:t==='shield'?(kind==='exp'?'251':kind==='nat'?'4':'251'):({sigun:'계룡시',emd:'두마면',fac:'두마초교',mtn:'왕대산',river:'두계천',expn:'호남고속',site:'과업위치',text:'글자'})[t]||'',size:0.72,kind};
+  const W=w/0.62,Hh=h/0.62,cx=W/2,cy=Hh/2;const [t,kind]=key.split(':');const o={type:t,text:t==='shield'?({exp:'1',nat:'43',loc:'20',city:'66'}[kind]):({sigun:'계룡시',emd:'두마면',fac:'두마초교',mtn:'왕대산',river:'두계천',expn:'호남고속',site:'과업위치',text:'글자'})[t]||'',size:0.72,kind};
   const S=STYLE[t];
   if(t==='sigun'||t==='emd')charBoxes(g,o,S,cx,cy);
   else if(t==='shield')shield(g,o,S,cx,cy);
@@ -405,13 +414,13 @@ function setMode(m){
   cv.classList.toggle('add',m!=='select');
   $('palhint').textContent=m.startsWith('draw:')?'선을 따라 점을 찍으세요. 두 번 누르거나 Enter로 끝냅니다. Esc는 취소.':m.startsWith('add:')?'지도를 눌러 놓을 자리를 정하세요. Esc는 취소.':'단추를 고르고 지도를 누르세요. 하천·고속도로 이름은 선을 따라 점을 여러 번 찍고 두 번 눌러(또는 Enter) 끝냅니다.'}
 // 표지 종류는 add 시에 반영
-const _mk=mk;mk=function(type,p){if(type==='shield'&&!(p&&p.kind))p=Object.assign({},p,{kind:st.shieldKind||'nat',text:st.shieldKind==='exp'?'251':st.shieldKind==='loc'?'251':'4'});return _mk(type,p)};
+const _mk=mk;mk=function(type,p){if(type==='shield'&&!(p&&p.kind))p=Object.assign({},p,{kind:st.shieldKind||'nat',text:{exp:'251',loc:'20',city:'66'}[st.shieldKind]||'4'});return _mk(type,p)};
 
 /* ---------- 속성 패널 ---------- */
 function props(){const o=st.objs.find(x=>x.id===st.sel);const P=$('props');if(!o){P.innerHTML='';stylePanel(null);return}
   const T=TYPES[o.type];let h=`<div class="kv"><span>종류</span><b>${esc(T.name)}${o.auto?' <small style="color:var(--sub);font-weight:400">(자동)</small>':''}</b></div>`;
   if(o.type!=='compass'&&o.type!=='scale')h+=`<label class="f" for="p_text">${o.type==='shield'?'노선 번호':'글자'}${o.type==='fac'||o.type==='text'?' (줄바꿈 가능)':''}</label>${o.type==='fac'||o.type==='text'?`<textarea id="p_text">${esc(o.text)}</textarea>`:`<input type="text" id="p_text" value="${esc(o.text)}">`}`;
-  if(o.type==='shield')h+=`<label class="f">표지 종류</label><div class="seg" id="p_kind"><button data-k="exp">고속국도</button><button data-k="nat">일반국도</button><button data-k="loc">지방도</button></div>`;
+  if(o.type==='shield')h+=`<label class="f">표지 종류</label><div class="seg" id="p_kind"><button data-k="exp">고속국도</button><button data-k="nat">일반국도</button><button data-k="loc">지방도</button><button data-k="city">시도·군도</button></div>`;
   h+=`<label class="f">크기 <span id="p_sizev">${Math.round((o.size||1)*100)}%</span></label><input type="range" id="p_size" min="0.4" max="2.5" step="0.05" value="${o.size||1}">`;
   if(['sigun','emd','river','expn'].includes(o.type))h+=`<label class="f">글자 간격 <span id="p_gapv">${Math.round((o.gap??1)*100)}%</span></label><input type="range" id="p_gap" min="0" max="3" step="0.05" value="${o.gap??1}">`;
   if(['sigun','emd','fac','mtn','shield','compass','text'].includes(o.type))h+=`<label class="f">회전 <span id="p_rotv">${o.rot||0}°</span></label><input type="range" id="p_rot" min="-90" max="90" step="1" value="${o.rot||0}">`;
