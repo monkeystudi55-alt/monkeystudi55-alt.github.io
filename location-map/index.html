@@ -128,8 +128,8 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
       <label><input type="checkbox" id="a_scale">축척 막대</label>
     </div>
     <div class="row" style="margin-top:6px;font-size:13px"><span>주요 시설</span><input type="number" id="a_facn" value="6" min="0" max="20" style="width:64px"><span>개 (과업위치에서 가까운 순)</span></div>
-    <div class="row" style="margin-top:8px"><button class="btn fill" id="autogo">지금 화면 자동 채우기</button></div>
-    <p class="note" id="autostat">지도 범위를 잡은 뒤 누르세요. 화면 안의 이름을 OpenStreetMap에서 가져옵니다(이때만 화면 범위가 밖으로 나갑니다). 주소로 찾으면 그 주변을 미리 받아 두어 더 빨리 끝납니다. 다시 누르면 자동 항목만 새로 깔고, 직접 넣은 것은 그대로 둡니다.</p>
+    <div class="row" style="margin-top:8px"><button class="btn fill" id="autogo">이 범위 자동 채우기</button></div>
+    <p class="note" id="autostat">먼저 지도 위쪽 <b>▭ 범위 지정</b>으로 그림에 넣을 범위를 끌어 정한 뒤 누르세요(안 정하면 지금 화면 전체). 화면 안의 이름을 OpenStreetMap에서 가져옵니다(이때만 화면 범위가 밖으로 나갑니다). 주소로 찾으면 그 주변을 미리 받아 두어 더 빨리 끝납니다. 다시 누르면 자동 항목만 새로 깔고, 직접 넣은 것은 그대로 둡니다.</p>
     <div class="autolist" id="autolist"></div>
   </div>
   <div class="card">
@@ -150,6 +150,8 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
         <option value="170x110">17 × 11 cm</option>
         <option value="160x90">16 × 9 cm (16:9)</option>
       </select>
+      <button class="btn sm" id="rangeBtn" title="지도를 끌어 그림 범위를 정합니다. 그 안만 자동 채우기·PNG 저장">▭ 범위 지정</button>
+      <label style="font-size:12.5px;display:flex;gap:4px;align-items:center"><input type="checkbox" id="keepRatio">판 비율 유지</label>
       <button class="btn sm" id="lockBtn" title="지도 이동·확대를 막고 글자·기호만 움직입니다">🔓 지도 고정</button>
       <button class="btn sm" id="undo" title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button>
       <button class="btn sm" id="redo" title="다시 하기 (Ctrl+Y)">↷</button>
@@ -212,6 +214,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
     <li>도로 노선 표지는 고속국도·일반국도·지방도의 모양을 본떠 새로 그린 기호입니다. 자동 분류(OSM 도로 등급·번호 기준)가 틀릴 수 있으니 확인하세요.</li>
     <li>OpenStreetMap의 국내 자료는 지역에 따라 지방도 번호나 작은 하천 이름이 빠져 있을 수 있습니다. 빠진 것은 직접 넣기로 채우세요.</li>
   </ul>
+  <p><a href="/">엔지니어의 작업대</a>의 다른 도구 · 이 도구를 만든 과정은 <a href="https://blog.geoenghub.com/">작업대 제작기</a>에 기록해 두었습니다.</p>
 </footer>
 <dialog id="keyDlg">
   <h2>브이월드 인증키</h2>

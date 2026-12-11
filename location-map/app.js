@@ -262,6 +262,9 @@ function draw(){layout();const k=cv.width/W0,v=st.view;ctx.setTransform(1,0,0,1,
   const s=st.objs.find(o=>o.id===st.sel);
   if(s&&s._bb){const b=s._bb;ctx.save();ctx.setLineDash([5,4]);ctx.lineWidth=1.6;ctx.strokeStyle='#1f6feb';ctx.strokeRect(b[0]-4,b[1]-4,b[2]-b[0]+8,b[3]-b[1]+8);ctx.restore();
     for(const h of handles(s)){ctx.beginPath();ctx.arc(h.x,h.y,6,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#1f6feb';ctx.stroke()}}
+  // 범위 그리기
+  if(st.rangeDraft){const {a,b}=st.rangeDraft;const x=Math.min(a[0],b[0]),y=Math.min(a[1],b[1]),w=Math.abs(b[0]-a[0]),h=Math.abs(b[1]-a[1]);
+    ctx.save();ctx.fillStyle='rgba(0,0,0,.45)';ctx.beginPath();ctx.rect(0,0,W0,st.H0);ctx.rect(x,y,w,h);ctx.fill('evenodd');ctx.lineWidth=2.5;ctx.strokeStyle='#ffde00';ctx.setLineDash([10,6]);ctx.strokeRect(x,y,w,h);ctx.restore()}
   // 그리는 중인 선
   if(st.draft&&st.draft.pts.length){ctx.save();ctx.lineWidth=2.5;ctx.strokeStyle='#ffde00';ctx.setLineDash([8,5]);ctx.beginPath();
     st.draft.pts.forEach((p,i)=>{const [x,y]=toU(v,p[0],p[1]);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});if(st.draft.hover){const [x,y]=toU(v,...st.draft.hover);ctx.lineTo(x,y)}ctx.stroke();ctx.restore();
@@ -353,6 +356,7 @@ function hitObj(ux,uy){
     const b=o._bb;if(ux>=b[0]-3&&ux<=b[2]+3&&uy>=b[1]-3&&uy<=b[3]+3)return {o}}
   return null}
 cv.addEventListener('pointerdown',e=>{if(e.button&&e.button!==0)return;cv.setPointerCapture(e.pointerId);const [ux,uy]=evU(e);const [mx,my]=fromU(st.view,ux,uy);
+  if(st.mode==='range'){st.rangeDraft={a:[ux,uy],b:[ux,uy]};return}
   if(st.mode.startsWith('draw:')){if(!st.draft)st.draft={type:st.mode.slice(5),pts:[]};const P=st.draft.pts;const lp=P[P.length-1];
     if(!lp||Math.hypot(...toU(st.view,...lp).map((a,i)=>a-[ux,uy][i]))>3)P.push([mx,my]);draw();return}
   if(st.mode.startsWith('add:')){const type=st.mode.slice(4);let o;
@@ -365,6 +369,7 @@ cv.addEventListener('pointerdown',e=>{if(e.button&&e.button!==0)return;cv.setPoi
   if(st.locked){draw();return}
   drag={kind:'pan',c:[e.clientX,e.clientY],v0:{...st.view},moved:false};cv.classList.add('grabbing');draw()});
 cv.addEventListener('pointermove',e=>{const [ux,uy]=evU(e);
+  if(st.rangeDraft){let b=[clamp(ux,0,W0),clamp(uy,0,st.H0)];if($('keepRatio').checked){const a=st.rangeDraft.a,w=b[0]-a[0],r=st.H0/W0;b=[b[0],a[1]+Math.sign(b[1]-a[1]||1)*Math.abs(w)*r]}st.rangeDraft.b=b;sched();return}
   if(st.draft){st.draft.hover=fromU(st.view,ux,uy);sched();return}
   if(!drag){if(st.mode==='select')cv.style.cursor=hitObj(ux,uy)?'move':'';return}
   if(drag.kind==='pan'){const r=cv.getBoundingClientRect();const dx=(e.clientX-drag.c[0])/r.width*W0,dy=(e.clientY-drag.c[1])/r.height*st.H0;if(Math.hypot(dx,dy)>1)drag.moved=true;
@@ -377,7 +382,7 @@ cv.addEventListener('pointermove',e=>{const [ux,uy]=evU(e);
   else if(o.ux!=null){o.ux=O.ux+dux;o.uy=O.uy+duy}
   else{o.x=O.x+dmx;o.y=O.y+dmy}
   sched()});
-cv.addEventListener('pointerup',()=>{if(drag&&drag.kind==='obj'&&drag.moved){commit();props()}if(drag&&drag.kind==='pan')persist();drag=null;cv.classList.remove('grabbing','move')});
+cv.addEventListener('pointerup',()=>{if(st.rangeDraft){applyRange();return}if(drag&&drag.kind==='obj'&&drag.moved){commit();props()}if(drag&&drag.kind==='pan')persist();drag=null;cv.classList.remove('grabbing','move')});
 cv.addEventListener('dblclick',e=>{if(st.draft){finishDraft();e.preventDefault()}});
 cv.addEventListener('wheel',e=>{if(st.locked)return;e.preventDefault();const [ux,uy]=evU(e);zoomAt(ux,uy,-e.deltaY*0.0022)},{passive:false});
 function zoomAt(ux,uy,dz){if(st.locked)return;const v=st.view;const [mx,my]=fromU(v,ux,uy);const lim=isGeo()?[5,19.6]:[v.zmin??-3,(v.zmin??0)+6];v.z=clamp(v.z+dz,lim[0],lim[1]);
@@ -421,7 +426,7 @@ function setMode(m){
   if(m.startsWith('add:shield')){st.mode='add:shield';st.shieldKind=m.split(':')[2]}else st.mode=m;
   if(!m.startsWith('draw:'))st.draft=null;
   document.querySelectorAll('#pal button').forEach(b=>{const k=b.dataset.k,[t]=k.split(':');b.classList.toggle('on',m===(TYPES[t].path?'draw:'+t:'add:'+k))});
-  cv.classList.toggle('add',m!=='select');
+  cv.classList.toggle('add',m!=='select');const rb=$('rangeBtn');if(rb)rb.classList.toggle('fill',m==='range');if(m!=='range')st.rangeDraft=null;
   $('palhint').textContent=m.startsWith('draw:')?'선을 따라 점을 찍으세요. 두 번 누르거나 Enter로 끝냅니다. Esc는 취소.':m.startsWith('add:')?'지도를 눌러 놓을 자리를 정하세요. Esc는 취소.':'단추를 고르고 지도를 누르세요. 하천·고속도로 이름은 선을 따라 점을 여러 번 찍고 두 번 눌러(또는 Enter) 끝냅니다.'}
 // 표지 종류는 add 시에 반영
 const _mk=mk;mk=function(type,p){if(type==='shield'&&!(p&&p.kind))p=Object.assign({},p,{kind:st.shieldKind||'nat',text:{exp:'251',loc:'20',city:'66'}[st.shieldKind]||'4'});return _mk(type,p)};
@@ -491,6 +496,20 @@ function fitImg(){const im=st.img;const m=Math.max(im.width,im.height);const z=M
   st.view={x:im.width/m/2,y:im.height/m/2,z,zmin:z-1};draw()}
 
 /* ---------- 판 크기 ---------- */
+/* 범위 지정: 끈 사각형이 곧 그림 범위(=자동 채우기·내보내기 범위)가 된다 */
+function applyRange(){const {a,b}=st.rangeDraft;st.rangeDraft=null;setMode('select');
+  const x0=Math.min(a[0],b[0]),y0=Math.min(a[1],b[1]),x1=Math.max(a[0],b[0]),y1=Math.max(a[1],b[1]);
+  if(x1-x0<40||y1-y0<30){setStat('범위가 너무 작습니다. 지도 위를 크게 끌어 사각형을 그리세요.');draw();return}
+  const [mx0,my0]=fromU(st.view,x0,y0),[mx1,my1]=fromU(st.view,x1,y1);const asp=(y1-y0)/(x1-x0);
+  const wmm=st.sheet[0];st.sheet=[wmm,Math.round(wmm*asp)];st.H0=W0*asp;
+  st.view={x:(mx0+mx1)/2,y:(my0+my1)/2,z:Math.log2(W0/(256*(mx1-mx0)))};
+  setSheetOpt();setLock(true);persist();draw();
+  const m=mPerUnit(st.view);setStat(`범위를 정했습니다${m?` (가로 약 ${(m*W0/1000).toFixed(2)} km)`:''}. 이제 이 범위 안에서만 자동 채우기와 PNG 저장을 합니다. 지도는 고정했습니다.`,true);
+  const ag=$('autogo');if(ag){ag.classList.add('fill')}}
+function setSheetOpt(){const sel=$('sheetSel');const v=st.sheet.join('x');let o=[...sel.options].find(x=>x.value===v);
+  if(!o){[...sel.options].filter(x=>x.dataset.custom).forEach(x=>x.remove());o=new Option(`지정 범위 ${st.sheet[0]/10} × ${st.sheet[1]/10} cm`,v);o.dataset.custom=1;sel.add(o)}sel.value=v}
+$('rangeBtn').onclick=()=>{if(!isGeo()&&!st.img){setStat('바탕 이미지를 먼저 고르세요.');return}if(st.mode==='range'){setMode('select');return}
+  if(st.locked)setLock(false);setMode('range');setStat('지도를 끌어 그림에 넣을 범위를 사각형으로 그리세요. (Esc 취소)',true)};
 $('sheetSel').onchange=()=>{const [w,h]=$('sheetSel').value.split('x').map(Number);st.sheet=[w,h];st.H0=W0*h/w;$('wcm').value=w/10;persist();draw()};
 $('wcm').oninput=expInfo;$('dpi').onchange=expInfo;
 $('credit').onchange=e=>{st.credit=e.target.checked;updStrip();persist()};
@@ -505,7 +524,7 @@ $('openProj').onclick=()=>$('projFile').click();
 $('projFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{loadProj(JSON.parse(await f.text()));commit()}catch(err){alert('작업 파일을 읽지 못했습니다.')}e.target.value=''};
 $('clearAll').onclick=()=>{if(!st.objs.length||!confirm('지도 위의 글자와 기호를 모두 지울까요? (되돌리기로 살릴 수 있습니다)'))return;st.objs=[];st.sel=null;commit();after()};
 function loadProj(j){if(!j||!j.objs)return;st.sheet=j.sheet||st.sheet;st.H0=W0*st.sheet[1]/st.sheet[0];st.view=j.view||st.view;st.objs=j.objs;st.imgSrc=j.imgSrc||'';st.credit=j.credit!==false;
-  $('credit').checked=st.credit;$('imgSrc').value=st.imgSrc;const sv=st.sheet.join('x');if([...$('sheetSel').options].some(o=>o.value===sv))$('sheetSel').value=sv;$('wcm').value=st.sheet[0]/10;
+  $('credit').checked=st.credit;$('imgSrc').value=st.imgSrc;setSheetOpt();$('wcm').value=st.sheet[0]/10;
   if(j.img){const im=new Image();im.onload=()=>{st.img=im;st.imgData=j.img;draw()};im.src=j.img}
   setBase(j.base||'sat',true);setLock(j.locked);last=snap();props();autoList();draw()}
 
@@ -579,7 +598,7 @@ function bboxGeo(){const [x0,y0]=fromU(st.view,0,0),[x1,y1]=fromU(st.view,W0,st.
 /* 여러 Overpass 서버에 동시에 묻고 먼저 온 답을 쓴다(나머지는 끊음) */
 async function overpass(q){const acs=OVERPASS.map(()=>new AbortController());const t=setTimeout(()=>acs.forEach(a=>a.abort()),45000);
   try{return await Promise.any(OVERPASS.map((u,i)=>fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:acs[i].signal})
-      .then(async r=>{if(!r.ok)throw new Error('Overpass '+r.status);const j=await r.json();acs.forEach((a,k)=>{if(k!==i)a.abort()});return j})))}
+      .then(async r=>{if(!r.ok)throw new Error((r.status===429?'요청이 많아 서버가 거절':r.status===504?'서버 시간 초과':'서버 오류')+' '+r.status);const j=await r.json();if(j.remark&&!(j.elements||[]).length)throw new Error('서버 처리 실패: '+j.remark.slice(0,80));acs.forEach((a,k)=>{if(k!==i)a.abort()});return j})))}
   catch(e){throw (e.errors&&e.errors[0])||e}finally{clearTimeout(t)}}
 /* 받은 범위 저장: 화면이 그 안에 들어 있으면 다시 받지 않는다 */
 const OC=[];
@@ -590,7 +609,7 @@ function osmData(b){const hit=OC.find(c=>inBox(b,c.b));if(hit)return hit.p;const
 /* 위치를 찾으면 미리 받아 둔다 */
 function prefetch(){if(!isGeo()||st.view.z<12.5)return;const b=bboxGeo();osmData(b).catch(()=>{})}
 function oqlQuery(b){const bb=`${b.s},${b.w},${b.n},${b.e}`;return `[out:json][timeout:40];
-(way["highway"~"^(motorway|trunk|primary|secondary)$"](${bb});way["waterway"~"^(river|stream|canal)$"]["name"](${bb}););out tags geom(${bb}) qt;
+(way["highway"~"^(motorway|trunk|primary|secondary)$"](${bb});way["waterway"~"^(river|stream|canal)$"]["name"](${bb}););out geom(${bb}) qt;
 (node["natural"="peak"]["name"](${bb});nwr["amenity"~"^(school|townhall|fire_station|police|university|college)$"]["name"](${bb});nwr["office"="government"]["name"](${bb});nwr["railway"="station"]["name"](${bb});nwr["landuse"="industrial"]["name"](${bb});nwr["natural"="water"]["name"](${bb});nwr["water"="reservoir"]["name"](${bb}););out center tags qt;`}
 const nm=t=>(t&&(t['name:ko']||t.name)||'').trim();
 /* 같은 이름/번호의 선분을 끝점으로 이어 붙인다 */
@@ -672,10 +691,11 @@ async function autoFill(){
         const off=[[0,-24],[0,26],[60,0],[-60,0],[50,-24],[-50,-24],[50,26],[-50,26],[0,-48],[0,50]].map(([a,b])=>fromU(v,p.u+a,p.w+b));if(placeFree(o,off,taken))n++;add.push(o)}}
     st.objs=st.objs.concat(add);
     const shown=add.filter(o=>!o.hidden).length,hid=add.length-shown;
-    stat.textContent=`${shown}개를 깔았습니다${hid?`, 겹쳐서 ${hid}개는 꺼 두었습니다(아래 목록에서 켜기)`:''}. 끌어서 다듬으세요.`+(needOsm&&!E.length?' OpenStreetMap에 이 범위 자료가 없었습니다.':'');
+    const cnt={도로:0,하천:0,시설:0,산:0};E.forEach(el=>{const t=el.tags||{};if(t.highway)cnt.도로++;else if(t.waterway)cnt.하천++;else if(t.natural==='peak')cnt.산++;else cnt.시설++});
+    stat.textContent=(needOsm?`OpenStreetMap에서 받은 자료: 도로 ${cnt.도로} · 하천 ${cnt.하천} · 산 ${cnt.산} · 시설·지명 ${cnt.시설}. `:'')+`${shown}개를 깔았습니다${hid?`, 겹쳐서 ${hid}개는 꺼 두었습니다(아래 목록에서 켜기)`:''}. 끌어서 다듬으세요.`+(needOsm&&!E.length?' OpenStreetMap에 이 범위 자료가 없었습니다.':'');
     commit();after()}
   catch(e){stat.textContent='가져오지 못했습니다: '+(e.name==='AbortError'?'시간 초과':e.message)+'. 잠시 뒤 다시 누르세요.'}
-  finally{btn.disabled=false;btn.textContent='지금 화면 자동 채우기'}}
+  finally{btn.disabled=false;btn.textContent='이 범위 자동 채우기'}}
 $('autogo').onclick=autoFill;
 function autoList(){const L=$('autolist');const items=st.objs.filter(o=>o.auto);if(!items.length){L.innerHTML='';return}
   L.innerHTML=items.map(o=>`<label data-id="${o.id}" class="${o.id===st.sel?'sel':''}"><input type="checkbox" ${o.hidden?'':'checked'}><span>${esc(String(o.text||TYPES[o.type].name).replace(/\n/g,' '))}</span><small>${esc(TYPES[o.type].name.replace(/ \(.+\)/,''))}</small></label>`).join('');
