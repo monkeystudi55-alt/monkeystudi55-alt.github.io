@@ -253,7 +253,11 @@ const CREDIT='작성: 엔지니어의 작업대 위치도 편집기';
 function updStrip(){$('stripSrc').textContent=sources();$('stripCredit').textContent=st.credit?CREDIT:''}
 
 /* ---------- 화면 그리기 ---------- */
-function layout(){const w=cv.parentElement.clientWidth,d=window.devicePixelRatio||1,h=Math.round(w*st.H0/W0);
+/* 넓게 보기에서는 지도 판이 화면 높이를 넘지 않게 폭을 줄인다 */
+function fitSheet(){const sh=$('sheet'),sp=$('strip');let mw='';
+  if(document.body.classList.contains('wide')){const card=sh.closest('.card');const off=sh.getBoundingClientRect().top-card.getBoundingClientRect().top;const avail=window.innerHeight-off-70;mw=Math.max(320,avail*W0/st.H0)+'px'}
+  if(sh.style.maxWidth!==mw){sh.style.maxWidth=mw;sp.style.maxWidth=mw}}
+function layout(){fitSheet();const w=cv.parentElement.clientWidth,d=window.devicePixelRatio||1,h=Math.round(w*st.H0/W0);
   if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d);cv.style.height=h+'px'}}
 function draw(){layout();const k=cv.width/W0,v=st.view;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);ctx.setTransform(k,0,0,k,0,0);
   drawBase(ctx,v,k,false);
@@ -704,6 +708,14 @@ function autoList(){const L=$('autolist');const items=st.objs.filter(o=>o.auto);
 
 /* ---------- 시작 ---------- */
 window.addEventListener('resize',()=>{draw();});
+/* 패널 접기·넓게 보기 (이 브라우저에 기억) */
+function applyView(){const v=JSON.parse(localStorage.getItem('lm_view')||'{}');const b=document.body;
+  b.classList.toggle('hideL',!!v.L);b.classList.toggle('hideR',!!v.R);b.classList.toggle('wide',!!v.W);
+  $('tglL').classList.toggle('fill',!!v.L);$('tglR').classList.toggle('fill',!!v.R);$('tglW').classList.toggle('fill',!!v.W);
+  $('tglL').textContent=v.L?'◧ 왼쪽 펴기':'◧ 왼쪽 접기';$('tglR').textContent=v.R?'◨ 오른쪽 펴기':'◨ 오른쪽 접기';$('tglW').textContent=v.W?'⛶ 보통 화면':'⛶ 넓게';
+  if(v.W)$('sheet').closest('.card').scrollIntoView({block:'start'});requestAnimationFrame(()=>{draw();buildPal()})}
+['L','R','W'].forEach(k=>$('tgl'+k).onclick=()=>{const v=JSON.parse(localStorage.getItem('lm_view')||'{}');v[k]=!v[k];localStorage.setItem('lm_view',JSON.stringify(v));applyView()});
+applyView();
 buildPal();
 (function init(){let j=null;try{j=JSON.parse(localStorage.getItem('lm_proj')||'null')}catch(e){}
   if(j&&j.objs){loadProj(j)}else{setBase(st.vwKey?'sat':'osm',true);goTo(127.6,36.4,7.2,false)}
