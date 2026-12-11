@@ -5,7 +5,9 @@
 const $=id=>document.getElementById(id);
 const W0=1000;
 const VW_KEY_BUILTIN='26A45A4E-7106-4AD1-9DDE-2F3B3726B156';            // 사이트용 브이월드 인증키(도메인 제한)를 받으면 여기에 넣는다
-const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
+/* 공개 Overpass 서버(OSM 위키 공개 목록 2026-12). overpass-api.de는 웹사이트 상시 사용을 권하지 않으므로 마지막 예비로 */
+const OVERPASS=[['private.coffee','https://overpass.private.coffee/api/interpreter'],['VK Maps','https://maps.vk.com/osm/tools/overpass/api/interpreter'],['dresel','https://ovp.dresel.systems/api/interpreter'],['overpass-api.de','https://overpass-api.de/api/interpreter']];
+const OVP_GAP=4000,OVP_EACH=25000,OVP_ALL=40000;
 const FONT='"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';
 const merc=(lon,lat)=>{const s=Math.sin(lat*Math.PI/180);return [(lon+180)/360,0.5-Math.log((1+s)/(1-s))/(4*Math.PI)]};
 const unmerc=(x,y)=>[x*360-180,Math.atan(Math.sinh(Math.PI*(1-2*y)))*180/Math.PI];
@@ -599,22 +601,40 @@ function bbOf(o){const c=document.createElement('canvas').getContext('2d');rende
 function placeFree(o,cands,taken){for(const [x,y] of cands){Object.assign(o,{x,y});const b=bbOf(o);if(inSheet(b)&&!taken.some(t=>ovl(b,t))){taken.push(b);return true}}
   Object.assign(o,{x:cands[0][0],y:cands[0][1]});o.hidden=true;return false}
 function bboxGeo(){const [x0,y0]=fromU(st.view,0,0),[x1,y1]=fromU(st.view,W0,st.H0);const [w,n]=unmerc(x0,y0),[e,s]=unmerc(x1,y1);return {s,w,n,e}}
-/* 여러 Overpass 서버에 동시에 묻고 먼저 온 답을 쓴다(나머지는 끊음) */
-async function overpass(q){const acs=OVERPASS.map(()=>new AbortController());const t=setTimeout(()=>acs.forEach(a=>a.abort()),45000);
-  try{return await Promise.any(OVERPASS.map((u,i)=>fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:acs[i].signal})
-      .then(async r=>{if(!r.ok)throw new Error((r.status===429?'요청이 많아 서버가 거절':r.status===504?'서버 시간 초과':'서버 오류')+' '+r.status);const j=await r.json();if(j.remark&&!(j.elements||[]).length)throw new Error('서버 처리 실패: '+j.remark.slice(0,80));acs.forEach((a,k)=>{if(k!==i)a.abort()});return j})))}
-  catch(e){throw (e.errors&&e.errors[0])||e}finally{clearTimeout(t)}}
+/* 서버를 4초 간격으로 하나씩 더 부른다(헤지 요청). 먼저 온 정상 답을 쓰고 나머지는 끊는다.
+   서버마다 결과(성공·오류·시간 초과)를 모아 실패 시 그대로 보여 준다 */
+const OVP_LOG=[];
+function overpass(q,tag){return new Promise((resolve,reject)=>{const t0=Date.now();const acs=[],res=OVERPASS.map(()=>null);let done=false,started=0;const timers=[];
+  const finish=(ok,val)=>{if(done)return;done=true;timers.forEach(clearTimeout);acs.forEach(a=>a&&a.abort());
+    OVP_LOG.push({tag,t:Date.now()-t0,res:OVERPASS.map((s,i)=>({name:s[0],r:res[i]||(i<started?'끊음':'안 물어봄')}))});ok?resolve(val):reject(val)};
+  const fail=(i,why)=>{if(res[i])return;res[i]=why;if(res.every((r,k)=>r||k>=OVERPASS.length)&&!done){const m=new Error(OVERPASS.map((s,k)=>s[0]+' '+res[k]).join(', '));m.perServer=true;finish(false,m)}else if(!done&&started<OVERPASS.length&&res.slice(0,started).every(Boolean))launch()};
+  const launch=()=>{if(done||started>=OVERPASS.length)return;const i=started++;const [,url]=OVERPASS[i];const ac=new AbortController();acs[i]=ac;const s0=Date.now();
+    const to=setTimeout(()=>{ac.abort();fail(i,'시간 초과('+Math.round(OVP_EACH/1000)+'초)')},OVP_EACH);timers.push(to);
+    fetch(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ac.signal})
+      .then(async r=>{if(!r.ok)throw new Error((r.status===429?'거절(요청 많음)':r.status===504?'서버 시간 초과':'오류')+' '+r.status);const j=await r.json();
+        if(j.remark&&!(j.elements||[]).length)throw new Error('처리 실패');return j})
+      .then(j=>{clearTimeout(to);res[i]='성공 '+((Date.now()-s0)/1000).toFixed(1)+'초';finish(true,j)})
+      .catch(e=>{clearTimeout(to);if(e.name==='AbortError')return;fail(i,e.message==='Failed to fetch'||e.name==='TypeError'?'연결 실패':e.message)});
+    if(started<OVERPASS.length)timers.push(setTimeout(launch,OVP_GAP))};
+  timers.push(setTimeout(()=>{if(done)return;OVERPASS.forEach((s,i)=>{if(!res[i]&&i<started)res[i]='시간 초과'});const m=new Error(OVERPASS.map((s,k)=>s[0]+' '+(res[k]||'안 물어봄')).join(', '));m.perServer=true;finish(false,m)},OVP_ALL));
+  launch()})}
 /* 받은 범위 저장: 화면이 그 안에 들어 있으면 다시 받지 않는다 */
 const OC=[];
 const inBox=(a,b)=>a.s>=b.s&&a.n<=b.n&&a.w>=b.w&&a.e<=b.e;
 function grow(b,f){const dy=(b.n-b.s)*(f-1)/2,dx=(b.e-b.w)*(f-1)/2;return {s:b.s-dy,n:b.n+dy,w:b.w-dx,e:b.e+dx}}
-function osmData(b){const hit=OC.find(c=>inBox(b,c.b));if(hit)return hit.p;const big=grow(b,1.5);
-  const p=overpass(oqlQuery(big)).catch(e=>{OC.splice(OC.indexOf(ent),1);throw e});const ent={b:big,p};OC.push(ent);if(OC.length>6)OC.shift();return p}
+/* 선(도로·하천)과 점(산·시설) 두 요청으로 나눠 따로 받는다. 한쪽만 와도 쓴다 */
+function osmData(b){const hit=OC.find(c=>inBox(b,c.b));if(hit)return hit.p;const big=grow(b,1.2);const Q=oqlQuery(big);
+  const p=Promise.allSettled([overpass(Q.lines,'선'),overpass(Q.pts,'점')]).then(([L,P])=>{
+    if(L.status==='rejected'&&P.status==='rejected')throw L.reason;
+    const els=[].concat(L.status==='fulfilled'?L.value.elements||[]:[],P.status==='fulfilled'?P.value.elements||[]:[]);
+    const warn=L.status==='rejected'?'도로·하천은 못 받음('+L.reason.message+')':P.status==='rejected'?'산·시설은 못 받음('+P.reason.message+')':'';
+    if(warn){OC.splice(OC.indexOf(ent),1)}return {elements:els,warn}});
+  p.catch(()=>{const k=OC.indexOf(ent);if(k>=0)OC.splice(k,1)});const ent={b:big,p};OC.push(ent);if(OC.length>6)OC.shift();return p}
 /* 위치를 찾으면 미리 받아 둔다 */
 function prefetch(){if(!isGeo()||st.view.z<12.5)return;const b=bboxGeo();osmData(b).catch(()=>{})}
-function oqlQuery(b){const bb=`${b.s},${b.w},${b.n},${b.e}`;return `[out:json][timeout:40];
-(way["highway"~"^(motorway|trunk|primary|secondary)$"](${bb});way["waterway"~"^(river|stream|canal)$"]["name"](${bb}););out geom(${bb}) qt;
-(node["natural"="peak"]["name"](${bb});nwr["amenity"~"^(school|townhall|fire_station|police|university|college)$"]["name"](${bb});nwr["office"="government"]["name"](${bb});nwr["railway"="station"]["name"](${bb});nwr["landuse"="industrial"]["name"](${bb});nwr["natural"="water"]["name"](${bb});nwr["water"="reservoir"]["name"](${bb}););out center tags qt;`}
+function oqlQuery(b){const bb=`${b.s},${b.w},${b.n},${b.e}`;const H=`[out:json][timeout:25][bbox:${bb}];`;return {
+  lines:H+`(way["highway"~"^(motorway|trunk|primary|secondary)$"];way["waterway"~"^(river|stream|canal)$"]["name"];);out geom(${bb}) qt;`,
+  pts:H+`(node["natural"="peak"]["name"];nwr["amenity"~"^(school|townhall|fire_station|police|university|college)$"]["name"];nwr["office"="government"]["name"];nwr["railway"="station"]["name"];nwr["landuse"="industrial"]["name"];nwr["natural"="water"]["name"];nwr["water"="reservoir"]["name"];);out center qt;`}}
 const nm=t=>(t&&(t['name:ko']||t.name)||'').trim();
 /* 같은 이름/번호의 선분을 끝점으로 이어 붙인다 */
 function chain(lines){const L=lines.map(l=>l.slice());const out=[];const key=p=>p[0].toFixed(7)+','+p[1].toFixed(7);
@@ -648,9 +668,9 @@ async function autoFill(){
     const [scx,scy]=toU(v,site.x,site.y);const add=[];
     if(want.comp&&!st.objs.some(o=>o.type==='compass')){const c=mk('compass',{auto:true,ux:W0-80,uy:85});add.push(c);taken.push(bbOf(c))}
     if(want.scale&&!st.objs.some(o=>o.type==='scale')){const c=mk('scale',{auto:true,ux:30,uy:st.H0-30});add.push(c);taken.push(bbOf(c))}
-    let data={elements:[]};const needOsm=want.road||want.expn||want.river||want.mtn||want.fac;
+    let data={elements:[]},osmErr=null;const needOsm=want.road||want.expn||want.river||want.mtn||want.fac;
     if(needOsm){const t0=Date.now();const tick=setInterval(()=>stat.textContent=`OpenStreetMap에서 화면 안 도로·하천·지명을 가져오는 중… ${Math.round((Date.now()-t0)/1000)}초`,500);
-      try{data=await osmData(bboxGeo())}finally{clearInterval(tick)}}
+      try{data=await osmData(bboxGeo())}catch(e){osmErr=e}finally{clearInterval(tick)}}
     const E=data.elements||[];
     /* out geom(범위)는 범위 밖 점을 null로 준다 → null에서 끊어 여러 조각으로 */
     const geoParts=el=>{const out=[];let cur=[];for(const p of (el.geometry||[])){if(!p||p.lat==null||p.lon==null){if(cur.length>1)out.push(cur);cur=[];continue}const [x,y]=merc(p.lon,p.lat);cur.push(toU(v,x,y))}if(cur.length>1)out.push(cur);return out};
@@ -697,7 +717,7 @@ async function autoFill(){
     st.objs=st.objs.concat(add);
     const shown=add.filter(o=>!o.hidden).length,hid=add.length-shown;
     const cnt={도로:0,하천:0,시설:0,산:0};E.forEach(el=>{const t=el.tags||{};if(t.highway)cnt.도로++;else if(t.waterway)cnt.하천++;else if(t.natural==='peak')cnt.산++;else cnt.시설++});
-    stat.textContent=(needOsm?`OpenStreetMap에서 받은 자료: 도로 ${cnt.도로} · 하천 ${cnt.하천} · 산 ${cnt.산} · 시설·지명 ${cnt.시설}. `:'')+`${shown}개를 깔았습니다${hid?`, 겹쳐서 ${hid}개는 꺼 두었습니다(아래 목록에서 켜기)`:''}. 끌어서 다듬으세요.`+(needOsm&&!E.length?' OpenStreetMap에 이 범위 자료가 없었습니다.':'');
+    stat.textContent=(needOsm&&!osmErr?`OpenStreetMap에서 받은 자료: 도로 ${cnt.도로} · 하천 ${cnt.하천} · 산 ${cnt.산} · 시설·지명 ${cnt.시설}. `:'')+`${shown}개를 깔았습니다${hid?`, 겹쳐서 ${hid}개는 꺼 두었습니다(아래 목록에서 켜기)`:''}. 끌어서 다듬으세요.`+(osmErr?` 도로·하천·시설 자료는 못 받았습니다(${osmErr.message}). 시·군, 읍·면${want.comp?', 방위표':''}만 깔았습니다. 잠시 뒤 다시 누르세요.`:data.warn?' 일부만 받았습니다: '+data.warn+'.':needOsm&&!E.length?' OpenStreetMap에 이 범위 자료가 없었습니다.':'');
     commit();after()}
   catch(e){stat.textContent='가져오지 못했습니다: '+(e.name==='AbortError'?'시간 초과':e.message)+'. 잠시 뒤 다시 누르세요.'}
   finally{btn.disabled=false;btn.textContent='이 범위 자동 채우기'}}
