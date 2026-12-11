@@ -652,10 +652,11 @@ async function autoFill(){
     if(needOsm){const t0=Date.now();const tick=setInterval(()=>stat.textContent=`OpenStreetMap에서 화면 안 도로·하천·지명을 가져오는 중… ${Math.round((Date.now()-t0)/1000)}초`,500);
       try{data=await osmData(bboxGeo())}finally{clearInterval(tick)}}
     const E=data.elements||[];
-    const geoU=el=>(el.geometry||[]).map(p=>{const [x,y]=merc(p.lon,p.lat);return toU(v,x,y)});
+    /* out geom(범위)는 범위 밖 점을 null로 준다 → null에서 끊어 여러 조각으로 */
+    const geoParts=el=>{const out=[];let cur=[];for(const p of (el.geometry||[])){if(!p||p.lat==null||p.lon==null){if(cur.length>1)out.push(cur);cur=[];continue}const [x,y]=merc(p.lon,p.lat);cur.push(toU(v,x,y))}if(cur.length>1)out.push(cur);return out};
     const fromUm=P=>P.map(p=>fromU(v,p[0],p[1]));
     // 선 따라 이름 (하천·고속도로)
-    const pathLabel=(type,els,maxN)=>{const byName={};for(const el of els){const n=nm(el.tags);if(!n)continue;(byName[n]=byName[n]||[]).push(geoU(el))}
+    const pathLabel=(type,els,maxN)=>{const byName={};for(const el of els){const n=nm(el.tags);if(!n)continue;(byName[n]=byName[n]||[]).push(...geoParts(el))}
       const items=[];for(const [n,ls] of Object.entries(byName)){for(const P of chain(ls)){const c=clipLongest(P,30);if(c)items.push({n,P:c,L:polyLen(c)})}}
       items.sort((a,b)=>b.L-a.L);const seen=new Set();let cnt=0;
       for(const it of items){if(cnt>=maxN)break;if(seen.has(it.n))continue;const S=STYLE[type];const ch=[...it.n.replace(/\s+/g,'')];const need=(ch.length-1)*S.d*S.sp+S.d;if(it.L<need*0.95)continue;
@@ -666,7 +667,7 @@ async function autoFill(){
     if(want.expn)pathLabel('expn',E.filter(el=>el.type==='way'&&el.tags&&el.tags.highway==='motorway'&&/고속|도로|선$/.test(nm(el.tags))),2);
     // 도로 번호 표지
     if(want.road){const byRef={};for(const el of E){if(el.type!=='way'||!el.tags||!el.tags.highway||!el.tags.ref)continue;const ref=el.tags.ref.split(/[;,]/)[0].trim().replace(/^[^\d]*/,'');if(!/^\d{1,4}$/.test(ref))continue;
-        const hw=el.tags.highway;const kind=hw==='motorway'?'exp':(hw==='trunk'||(+ref<100&&hw==='primary'))?'nat':'loc';const k=kind+':'+ref;(byRef[k]=byRef[k]||{kind,ref,lines:[]}).lines.push(geoU(el))}
+        const hw=el.tags.highway;const kind=hw==='motorway'?'exp':(hw==='trunk'||(+ref<100&&hw==='primary'))?'nat':'loc';const k=kind+':'+ref;(byRef[k]=byRef[k]||{kind,ref,lines:[]}).lines.push(...geoParts(el))}
       for(const r of Object.values(byRef)){const ch=chain(r.lines);let best=null,bl=0;for(const P of ch){const c=clipLongest(P,40);if(c){const l=polyLen(c);if(l>bl){bl=l;best=c}}}
         if(!best||bl<60)continue;const o=mk('shield',{auto:true,src:'osm',kind:r.kind,text:r.ref});
         const cands=[0.5,0.38,0.62,0.25,0.75,0.15,0.85].map(f=>fromU(v,...pointAt(best,bl*f).slice(0,2)));if(placeFree(o,cands,taken)||true)add.push(o)}}
