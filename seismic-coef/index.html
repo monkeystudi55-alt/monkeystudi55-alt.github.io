@@ -88,7 +88,7 @@ footer{max-width:1280px;margin:0 auto;padding:0 20px 40px;font-size:13px;color:v
 footer li{margin:3px 0}
 @media (prefers-color-scheme:dark){.warn{background:#f5ff80;color:#000;border-color:#000}}
 .fachart{position:relative;margin:8px 0 0}.fachart svg{display:block;width:100%;height:auto}.fatip{position:absolute;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--hard);border-radius:6px;padding:3px 8px;font:500 12px var(--mono);white-space:nowrap;display:none}
-.tpbasic{border:1px dashed var(--hard);border-radius:8px;padding:10px 12px;margin:8px 0 4px;font-size:14px}a.btn{text-decoration:none;display:inline-block}
+.gtbox>summary{font-size:14px}.tpbasic{border:1px dashed var(--hard);border-radius:8px;padding:10px 12px;margin:8px 0 4px;font-size:14px}a.btn{text-decoration:none;display:inline-block}
 </style>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6649739937302842" crossorigin="anonymous"></script>
 </head>
@@ -150,8 +150,8 @@ footer li{margin:3px 0}
   <div class="card" id="tpCard">
     <h2>내 한글 양식에 채우기 (HWPX)</h2>
     <p class="note" style="margin-top:0">쓰던 보고서 양식(.hwpx)의 숫자 자리에 <code class="mono">{{S_적용}}</code> 같은 표시를 넣어 두면 이 페이지의 계산값으로 채운 한글 파일을 내려받습니다. 양식 안 지도 그림은 재현주기를 골라 새 삽도로 바꿀 수 있습니다. 파일은 브라우저 안에서만 처리하고 어디에도 보내지 않습니다.</p>
-    <div class="tpbasic"><b>기본 양식으로 바로 받기</b> — 이 페이지에 들어 있는 보고서 양식(내진등급 → S 두 방법 → 지반·Fa 그래프 → amax·kh)에 계산값과 지도·그래프 삽도를 채워 한글 파일로 내려받습니다.
-      <div class="exp" style="margin-top:6px"><button class="btn fill" id="tpBasic" disabled>기본 양식으로 채워 받기</button><a class="btn" href="templates/seismic-basic.hwpx" download="비탈면_지진계수_기본양식.hwpx">빈 기본 양식 받기</a></div></div>
+    <div class="tpbasic"><b>산정서 바로 받기 (Word .docx)</b> — 재현주기별 국가지진위험지도 3장 비교, 적용 지도, S 두 방법, Fa 직선보간 그래프, 수평지진계수 총괄표를 한 문서로 내려받습니다. 한글에서도 열 수 있고, 값과 그림만 내 보고서로 옮겨 쓰기 좋게 만들었습니다.
+      <div class="exp" style="margin-top:6px"><button class="btn fill" id="tpBasic" disabled>산정서 내려받기 (.docx)</button></div></div>
     <p class="note" style="margin:10px 0 4px">내가 쓰던 양식이 따로 있으면 아래에 넣으세요.</p>
     <div class="drop" id="tpDrop">여기에 .hwpx 양식을 끌어 놓거나 눌러서 고르세요<input id="tpFile" type="file" accept=".hwpx" hidden></div>
     <div id="tpInfo"></div>
@@ -172,7 +172,7 @@ footer li{margin:3px 0}
       <option value="1000" selected>내진Ⅰ등급 — 붕괴방지 1,000년</option>
       <option value="500">내진Ⅱ등급 — 붕괴방지 500년</option>
     </select>
-    <details class="help"><summary>시설물별 내진등급 찾기 (해설표 25.1)</summary>
+    <details class="help gtbox"><summary><b>시설물별 내진등급 기준표 보기·복사</b> (도로·교량·터널·철도·댐·공항·항만·건축물)</summary>
       <p class="note">비탈면은 그 비탈면이 영향을 주는 주 구조물의 내진등급을 따릅니다(KDS 11 90 00 1.6.2). 주 구조물 등급은 아래 표를 참고하세요.</p>
       <table class="gt"><thead><tr><th>구조물</th><th>등급</th><th>적용 대상</th></tr></thead><tbody>
       <tr><td rowspan="2">도로</td><td>Ⅰ</td><td>고속도로, 자동차전용도로, 특별시도, 광역시도, 일반국도</td></tr>
@@ -202,6 +202,8 @@ footer li{margin:3px 0}
       <tr><td>Ⅰ</td><td>소방서, 경찰서, 종합병원, 통신시설, 발전소, 바닥면적 5,000 ㎡ 이상 집회시설, 10,000 ㎡ 이상 판매시설, 내진특등급 지원 시설, 교육용 건물, 교도소·구금시설, 6층 이상 아파트·숙박시설, 지진 전후 가동되어야 하는 공공건물</td></tr>
       <tr><td>Ⅱ</td><td>그 밖의 건축물</td></tr>
       </tbody></table>
+      <p class="note" id="gtSrc">출처: 비탈면 설계기준 해설(2011) 해설표 25.1 「구조물의 등급분류와 등급별 적용대상」(내진설계기준연구 Ⅱ, 1997 인용). 비탈면 등급은 KDS 11 90 00 1.6.2에 따라 주 구조물 등급을 따름.</p>
+      <div class="exp"><button class="btn" id="gtCopy">표 복사 (한글·워드에 붙여넣기)</button></div>
       <p class="note">출처: 건설공사 비탈면 설계기준 해설(2011) 해설표 25.1 (건설교통부, 내진설계기준연구Ⅱ, 1997). 현행 시설물별 기준과 발주처 지침이 다르면 그쪽을 따르세요.</p>
     </details>
     <label class="f" for="method">유효수평지반가속도 S 결정 방법 (KDS 11 90 00 1.6.6)</label>
@@ -665,7 +667,7 @@ $('tpAll').innerHTML=TP_KEYS.map(([k,d])=>`<code title="${d}">{{${k}}}</code>`).
 $('tpAll').addEventListener('click',e=>{const c=e.target.closest('code');if(!c)return;navigator.clipboard&&navigator.clipboard.writeText(c.textContent);const t=c.textContent;c.textContent='복사됨';setTimeout(()=>c.textContent=t,900)});
 const tp={doc:null,buf:null,name:'',pics:[],scan:null};
 let libP=null;
-function loadLib(){if(libP)return libP;libP=['js/zip.js','js/faces.js','js/layout.js','js/engine.js'].reduce((p,src)=>p.then(()=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>no(new Error(src+' 를 불러오지 못했습니다'));document.head.appendChild(e)})),Promise.resolve());libP.catch(()=>libP=null);return libP}
+function loadLib(){if(libP)return libP;libP=['js/zip.js','js/faces.js','js/layout.js','js/engine.js','js/docx.js'].reduce((p,src)=>p.then(()=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>no(new Error(src+' 를 불러오지 못했습니다'));document.head.appendChild(e)})),Promise.resolve());libP.catch(()=>libP=null);return libP}
 const HC='http://www.hancom.co.kr/hwpml/2011/core',HP='http://www.hancom.co.kr/hwpml/2011/paragraph';
 function picsOf(doc){
   const hpf=doc.files.find(f=>/content\.hpf$/i.test(f.name)),hrefs={};
@@ -756,10 +758,77 @@ $('tpFile').addEventListener('change',()=>{const f=$('tpFile').files[0];if(f)tpO
 ['dragleave','drop'].forEach(ev=>$('tpDrop').addEventListener(ev,e=>{e.preventDefault();$('tpDrop').classList.remove('over')}));
 $('tpDrop').addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)tpOpen(f)});
 $('tpGo').onclick=tpFill;
-$('tpBasic').onclick=async()=>{const b=$('tpBasic');b.disabled=true;$('tpMsg').dataset.k='';$('tpMsg').textContent='기본 양식을 불러오는 중…';
-  try{const r=await fetch('templates/seismic-basic.hwpx');if(!r.ok)throw new Error('기본 양식을 받지 못했습니다');
-    await tpOpen(new File([await r.blob()],'비탈면_지진계수_'+((st.vals&&st.vals.시군구)||'산정')+'.hwpx'));if(tp.doc)await tpFill()}
-  catch(e){$('tpMsg').textContent='채우지 못했습니다: '+e.message}
+function gtGrid(){const rows=[...document.querySelectorAll('table.gt tbody tr')],g=[[{t:'구조물',head:1},{t:'등급',head:1},{t:'적용 대상',head:1}]];
+  rows.forEach(tr=>{const tds=[...tr.children],row=[];if(tds.length===3){row.push({t:tds[0].textContent,rs:+tds[0].getAttribute('rowspan')||1,head:1});tds.shift()}else row.push(null);
+    row.push({t:tds[0].textContent});row.push({t:tds[1].textContent,left:1});g.push(row)});return g}
+$('gtCopy').onclick=async()=>{const t=document.querySelector('table.gt'),src=$('gtSrc').textContent;
+  const html=`<table border="1" style="border-collapse:collapse">${t.innerHTML}</table><p>${src}</p>`;
+  let last=[];const tsv=[...t.querySelectorAll('tr')].map(tr=>{const c=[...tr.children].map(x=>x.textContent);if(c.length===2)c.unshift(last[0]||'');last=c;return c.join('\t')}).join('\n')+'\n'+src;
+  try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([tsv],{type:'text/plain'})})]);$('gtCopy').textContent='복사됨'}
+  catch(e){try{await navigator.clipboard.writeText(tsv);$('gtCopy').textContent='복사됨(글자만)'}catch(e2){$('gtCopy').textContent='복사 실패'}}
+  setTimeout(()=>$('gtCopy').textContent='표 복사 (한글·워드에 붙여넣기)',1500)};
+const DOCX_BLOCKS=[
+ ['title','비탈면 수평지진계수 산정'],
+ ['p','과업 위치: {{위치}} (북위 {{위도}}°, 동경 {{경도}}°) · 비탈면 내진등급: {{내진등급}} ({{성능수준}}, 평균재현주기 {{재현주기}}년)'],
+ ['h1','1. 비탈면 내진등급'],
+ ['p','비탈면은 그 비탈면이 안전과 기능에 영향을 주는 주 구조물의 내진등급을 따른다(KDS 11 90 00 1.6.2). 본 비탈면은 {{내진등급}}을 적용하며, 내진성능수준은 {{성능수준}}, 설계지반운동의 평균재현주기는 {{재현주기}}년이다(특등급 2,400년, Ⅰ등급 1,000년, Ⅱ등급 500년).'],
+ ['cap','<표> 구조물의 등급분류와 등급별 적용대상'],
+ ['gt'],
+ ['note','출처: 비탈면 설계기준 해설(2011) 해설표 25.1 (내진설계기준연구 Ⅱ, 1997 인용)'],
+ ['h1','2. 유효수평지반가속도(S)'],
+ ['h2','2.1 지진구역계수를 이용하는 방법'],
+ ['p','과업 위치는 지진구역 {{지진구역}}(Z = {{Z}}g)에 속한다. 평균재현주기 {{재현주기}}년의 위험도계수 I = {{I}}를 곱하면 S = Z × I = {{S_구역}}g이다.'],
+ ['note','주) 지진구역계수 Ⅰ 0.11g, Ⅱ 0.07g(강원 북부·제주). 위험도계수 500년 1.0, 1,000년 1.4, 2,400년 2.0 (KDS 17 10 00)'],
+ ['h2','2.2 국가지진위험지도를 이용하는 방법'],
+ ['p','국가지진위험지도(소방방재청 공고 제2013-179호)에서 과업 위치를 사이에 둔 인접 등치선 두 개의 값을 거리 비로 보간하였다. 지도의 등치선 값 단위는 %g이다.'],
+ ['cap','<표> 재현주기별 국가지진위험지도 비교 (과업 위치 주변)'],
+ ['grid',[
+   [{t:'구분',head:1},{t:'평균재현주기 500년',head:1},{t:'평균재현주기 1,000년',head:1},{t:'평균재현주기 2,400년',head:1}],
+   [{t:'국가지진위험지도',head:1},{imgKey:'n500'},{imgKey:'n1000'},{imgKey:'n2400'}],
+   [{t:'지도 보간 S (g)',head:1},{t:'{{S_지도_500}}'},{t:'{{S_지도_1000}}'},{t:'{{S_지도_2400}}'}],
+   [{t:'적용',head:1},{t:'평균재현주기 {{재현주기}}년 지도 보간값 S = {{S_지도}}g (인접 등치선 {{인접등치선}}g)',cs:3},null,null]],[16,28,28,28]],
+ ['img','full'],
+ ['cap','<그림> 국가지진위험지도(평균재현주기 {{재현주기}}년)와 과업 위치'],
+ ['h2','2.3 적용 유효수평지반가속도'],
+ ['p','{{S결정}}에 따라 S = {{S_적용}}g를 적용한다. (지도 사용 시 하한 0.8 × Z × I = {{S_하한}}g 검토)'],
+ ['h1','3. 지반증폭계수(Fa)'],
+ ['p','대상 지반은 {{지반설명}}이며 {{지반종류}} 지반으로 분류한다. KDS 17 10 00 표 4.2-8의 단주기지반증폭계수를 S에 대해 직선보간하면 Fa = {{Fa}}이다.'],
+ ['grid',[
+   [{t:'지반종류',head:1},{t:'S ≤ 0.1',head:1},{t:'S = 0.2',head:1},{t:'S = 0.3',head:1}],
+   [{t:'S2'},{t:'1.4'},{t:'1.4'},{t:'1.3'}],[{t:'S3'},{t:'1.7'},{t:'1.5'},{t:'1.3'}],[{t:'S4'},{t:'1.6'},{t:'1.4'},{t:'1.2'}],[{t:'S5'},{t:'1.8'},{t:'1.3'},{t:'1.3'}]],[28,24,24,24]],
+ ['note','주) S1(암반 지반)은 1.0. S가 0.1 이하면 0.1 열, 0.3 이상이면 0.3 열 값을 쓴다.'],
+ ['img','fa'],
+ ['cap','<그림> 지반증폭계수 Fa 직선보간'],
+ ['h1','4. 최대수평지반가속도 및 수평지진계수'],
+ ['cap','<표> 수평지진계수 산정 총괄'],
+ ['grid',[
+   [{t:'구분',head:1,cs:2},null,{t:'값',head:1},{t:'비고',head:1}],
+   [{t:'설계 조건',head:1,rs:2},{t:'내진등급'},{t:'{{내진등급}}'},{t:'{{성능수준}}'}],
+   [null,{t:'평균재현주기'},{t:'{{재현주기}}년'},{t:'KDS 11 90 00'}],
+   [{t:'지진구역계수 방법',head:1,rs:4},{t:'지진구역계수 Z'},{t:'{{Z}}g'},{t:'지진구역 {{지진구역}}'}],
+   [null,{t:'위험도계수 I'},{t:'{{I}}'},{t:'재현주기 {{재현주기}}년'}],
+   [null,{t:'S = Z × I'},{t:'{{S_구역}}g'},{t:''}],
+   [null,{t:'S × Fa'},{t:'{{amax_구역}}g'},{t:'Fa = {{Fa_구역}}'}],
+   [{t:'국가지진위험지도 방법',head:1,rs:3},{t:'지도 보간 S'},{t:'{{S_지도}}g'},{t:'인접 등치선 {{인접등치선}}g'}],
+   [null,{t:'하한 0.8 × Z × I'},{t:'{{S_하한}}g'},{t:'KDS 17 10 00'}],
+   [null,{t:'S × Fa'},{t:'{{amax_지도}}g'},{t:'Fa = {{Fa_지도}}'}],
+   [{t:'적용',head:1,rs:4},{t:'유효수평지반가속도 S'},{t:'{{S_적용}}g'},{t:'{{S결정}}'}],
+   [null,{t:'지반증폭계수 Fa'},{t:'{{Fa}}'},{t:'{{Fa_비고}}'}],
+   [null,{t:'최대수평지반가속도 amax'},{t:'{{amax}}g'},{t:'S × Fa'}],
+   [null,{t:'수평지진계수 kh'},{t:'{{kh}}'},{t:'amax × {{비율}}'}]],[20,28,18,34]],
+ ['p','amax = S × Fa = {{S_적용}} × {{Fa}} = {{amax}}g, kh = {{비율}} × amax = {{kh}} (지진 시 기준안전율 {{기준안전율}})'],
+ ['note','근거: KDS 17 10 00 내진설계 일반, KDS 11 90 00 비탈면 내진설계 기준, 국가지진위험지도(소방방재청 공고 제2013-179호). 원본 지도 위 붉은 원·선은 이 페이지가 덧그린 것이다.'],
+];
+async function jpgOf(cv,wmm,maxPx){const s=Math.min(1,maxPx/cv.width),c=document.createElement('canvas');c.width=Math.round(cv.width*s);c.height=Math.round(cv.height*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(cv,0,0,c.width,c.height);return{data:await toBytes(c,'image/jpeg',0.9),w:wmm,h:wmm*c.height/c.width}}
+$('tpBasic').onclick=async()=>{const b=$('tpBasic');b.disabled=true;const m=$('tpMsg');m.dataset.k='';m.textContent='산정서를 만드는 중…';
+  try{await loadLib();const rp=+$('grade').value,ims=[];
+    for(const r of RP_LIST)ims.push(Object.assign(await jpgOf(await figureOrig(r,'near'),40,1100),{key:'n'+r,alt:`국가지진위험지도 ${r}년 과업 위치 주변`}));
+    ims.push(Object.assign(await jpgOf(await figureOrig(rp,'full'),100,1600),{key:'full',alt:`국가지진위험지도 ${rp}년 전체`}));
+    if(faState.site&&faState.fa!=null)ims.push(Object.assign(await jpgOf(await faCanvas(),150,1900),{key:'fa',alt:'지반증폭계수 Fa 직선보간'}));
+    const blob=await window.DOCX.build(DOCX_BLOCKS.map(b=>b[0]==='gt'?['grid',gtGrid(),[16,10,74]]:b),st.vals||{},ims);
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`비탈면_지진계수_산정_${(st.vals&&st.vals.시군구)||''}.docx`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800);
+    m.dataset.k='done';m.textContent=`산정서를 내려받았습니다 (그림 ${ims.length}장).${faState.fa==null?' 지반종류를 고르지 않아 Fa 그래프는 빠졌습니다.':''}`}
+  catch(e){m.textContent='만들지 못했습니다: '+e.message}
   b.disabled=!st.site};
 function scanGrid(){const out={};for(const rp of RP_LIST){let n=0,over=0,under80=0,mx=null;const list=[];
   for(let lat=33.1;lat<=38.6;lat+=0.04)for(let lon=124.6;lon<=131;lon+=0.05){const f=findSgg(lon,lat);if(!f)continue;const z=zoneOf(f),zi=ZONE_Z[z]*RISK[rp],S=interp(rp,lon,lat).S;n++;if(S>zi+1e-9){over++;if(list.length<400)list.push(sidoOf(f.code)+' '+f.name)}if(S<0.8*zi)under80++;const d=S-zi;if(!mx||d>mx.d)mx={d,lon,lat,S,zi,place:sidoOf(f.code)+' '+f.name}}
