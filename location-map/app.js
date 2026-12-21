@@ -418,12 +418,12 @@ function dupSel(){const o=st.objs.find(x=>x.id===st.sel);if(!o)return;const c=JS
 const PAL=['sigun','emd','fac','mtn','river','expn','shield:exp','shield:nat','shield:loc','shield:city','site','compass','scale','text'];
 const PAL_NAME={'shield:exp':'고속국도 표지','shield:nat':'일반국도 표지','shield:loc':'지방도 표지','shield:city':'시도·군도 표지'};
 function palPreview(c,key){const d=window.devicePixelRatio||1,w=c.clientWidth||120,h=30;c.width=w*d;c.height=h*d;const g=c.getContext('2d');const k=d*0.62;g.setTransform(k,0,0,k,0,0);
-  const W=w/0.62,Hh=h/0.62,cx=W/2,cy=Hh/2;const [t,kind]=key.split(':');const o={type:t,text:t==='shield'?({exp:'1',nat:'43',loc:'20',city:'66'}[kind]):({sigun:'계룡시',emd:'두마면',fac:'두마초교',mtn:'왕대산',river:'두계천',expn:'호남고속',site:'과업위치',text:'글자'})[t]||'',size:0.72,kind};
+  const W=w/0.62,Hh=h/0.62,cx=W/2,cy=Hh/2;const [t,kind]=key.split(':');const o={type:t,text:t==='shield'?({exp:'1',nat:'43',loc:'20',city:'66'}[kind]):({sigun:'가람시',emd:'누리면',fac:'새솔초교',mtn:'바람산',river:'한빛천',expn:'솔길고속',site:'과업위치',text:'글자'})[t]||'',size:0.72,kind};
   const S=STYLE[t];
   if(t==='sigun'||t==='emd')charBoxes(g,o,S,cx,cy);
   else if(t==='shield')shield(g,o,S,cx,cy);
   else if(t==='river'||t==='expn')pathChars(g,o,S,[[10,cy+6],[W-10,cy-6]]);
-  else if(t==='mtn'){const tt=S.tri*0.72;g.beginPath();g.moveTo(cx-40,cy-tt*0.55);g.lineTo(cx-40+tt*0.55,cy+tt*0.42);g.lineTo(cx-40-tt*0.55,cy+tt*0.42);g.closePath();g.fillStyle=S.fill;g.fill();haloText(g,['왕대산'],cx-40+tt*0.75,cy,S.fs*0.72,S.text,S.halo,S.fs*0.2,0,'left')}
+  else if(t==='mtn'){const tt=S.tri*0.72;g.beginPath();g.moveTo(cx-40,cy-tt*0.55);g.lineTo(cx-40+tt*0.55,cy+tt*0.42);g.lineTo(cx-40-tt*0.55,cy+tt*0.42);g.closePath();g.fillStyle=S.fill;g.fill();haloText(g,['바람산'],cx-40+tt*0.75,cy,S.fs*0.72,S.text,S.halo,S.fs*0.2,0,'left')}
   else if(t==='fac'||t==='text')haloText(g,[o.text],cx,cy,S.fs*0.72,S.text,S.halo,S.fs*0.22);
   else if(t==='site'){g.fillStyle=S.fill;g.fillRect(cx-46,cy-14,92,28);g.lineWidth=3;g.strokeStyle=S.line;g.strokeRect(cx-44,cy-12,88,24);g.fillStyle=S.text;g.font=font(17,900);g.textAlign='center';g.textBaseline='middle';g.fillText('과 업 위 치',cx,cy+1)}
   else if(t==='compass')compass(g,{ux:cx,uy:cy,size:0.36},S);
@@ -614,7 +614,7 @@ async function addrGo(){const q=$('addr').value.trim();if(!q)return;
     catch(e){vwNote='정확한 주소 찾기 실패: '+esc(e.message)+'. 읍면동 대표점으로 갔습니다. '}
     finally{b.disabled=false;b.textContent='찾기'}}
   const list=ADDR.search(q);
-  if(!list.length){st.pin=null;addrShow([],q,vwNote+'읍면동이나 시군구 이름을 찾지 못했습니다. 예: "계룡시 두마면", "거창읍".');return}
+  if(!list.length){st.pin=null;addrShow([],q,vwNote+'읍면동이나 시군구 이름을 찾지 못했습니다. 예: "거창군 거창읍", "거창읍".');return}
   addrPlace(list[0],list);
   const tie=list[1]&&list[1].score===list[0].score&&list[1].level===list[0].level;
   addrShow(list,q,vwNote+(tie?'같은 이름이 여러 곳 있어 첫 후보로 갔습니다. 맞는 곳을 고르세요.':list[0].level==='sgg'?'시군구 대표점으로 갔습니다.':'읍면동 대표점에 과업위치 원을 놓았습니다(실제 자리와 수 km 다를 수 있음). 원을 끌어 맞추세요.'))}
