@@ -44,6 +44,8 @@ textarea{width:100%;min-height:170px;padding:10px;border:1.5px solid var(--hard)
 .btn{border:1.5px solid var(--hard);background:transparent;color:var(--ink);border-radius:999px;padding:6px 14px;font:600 13px var(--sans);cursor:pointer}
 .btn.fill{background:var(--ink);color:var(--bg)}
 .btn:disabled{opacity:.4;cursor:default}
+.seg{display:inline-flex;border:1.5px solid var(--hard);border-radius:999px;overflow:hidden;margin-bottom:10px}.seg button{border:0;background:transparent;color:var(--ink);padding:7px 14px;font:600 13.5px var(--sans);cursor:pointer}.seg button.on{background:var(--ink);color:var(--bg)}
+.pt{display:grid;grid-template-columns:.8fr 1.2fr 1.2fr auto;gap:8px;align-items:end}.pt input{font:15px var(--mono)}@media(max-width:640px){.pt{grid-template-columns:minmax(0,1fr)}}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .note{font-size:12.5px;color:var(--sub)}
 .sum{border:1px solid var(--hard);border-radius:10px;padding:10px 12px;margin:12px 0 0;font-size:14px}
@@ -89,14 +91,25 @@ footer li{margin:3px 0}
 <main>
 <div class="grid">
 <section class="card">
-  <h2>1. 좌표 붙여 넣기</h2>
+  <h2>1. 좌표 넣기</h2>
+  <div class="seg" id="modeSeg"><button data-m="one" class="on">한 점씩 입력</button><button data-m="many">엑셀 표 붙여넣기</button></div>
+  <div id="onePane">
+    <div class="pt">
+      <div><label class="f" for="pname">이름 (선택)</label><input id="pname" type="text" placeholder="예: BH-1" autocomplete="off"></div>
+      <div><label class="f" for="px">X (북쪽 값) 또는 위도</label><input id="px" type="text" inputmode="decimal" placeholder="예: 408479.17 · 36°16′26.47″" autocomplete="off"></div>
+      <div><label class="f" for="py">Y (동쪽 값) 또는 경도</label><input id="py" type="text" inputmode="decimal" placeholder="예: 222400.71 · 127°14′57.52″" autocomplete="off"></div>
+      <button class="btn fill" id="addPt">목록에 추가</button>
+    </div>
+    <p class="note">두 칸을 채우면 바로 결과가 나옵니다. 여러 점을 이어서 넣으려면 "목록에 추가"(또는 Enter)를 누르세요. 칸을 바꿔 넣어도(X에 동쪽 값) 자동으로 알아봅니다.</p>
+  </div>
+  <div id="manyPane" hidden>
   <textarea id="src" spellcheck="false" placeholder="한 줄에 한 점. 엑셀에서 복사해 그대로 붙여 넣으세요.&#10;&#10;번호&#9;X&#9;Y&#10;BH-1&#9;408479.17&#9;222400.71&#10;&#10;또는 37°33′59.12″N 126°58′41.53″E · 37.566422, 126.978203 · 37-33-59.12  126-58-41.53"></textarea>
+  </div>
   <div class="bar">
-    <button class="btn fill" id="run">변환·검사</button>
     <button class="btn" id="ex1">예시: 시추공 TM 좌표</button>
     <button class="btn" id="ex2">예시: 도분초</button>
-    <button class="btn" id="clr">지우기</button>
-    <span class="note">붙여 넣으면 바로 계산합니다.</span>
+    <button class="btn" id="clr">목록 지우기</button>
+    <button class="btn" id="run" hidden>변환·검사</button>
   </div>
   <h3>입력 좌표</h3>
   <div class="opts">
@@ -123,7 +136,7 @@ footer li{margin:3px 0}
 
 <aside class="card" id="detail">
   <h2>2. 선택한 점</h2>
-  <div id="det"><p class="note">왼쪽에 좌표를 붙여 넣으면 첫 점이 여기 나옵니다.</p></div>
+  <div id="det"><p class="note">왼쪽에 좌표를 넣으면 여기 상세가 나옵니다.</p></div>
 </aside>
 </div>
 
