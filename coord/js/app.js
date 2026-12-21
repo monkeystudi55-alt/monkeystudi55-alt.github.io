@@ -542,7 +542,7 @@
       var cur = rowFor('b', -1);
       var list = BO.map(function (b, i) { return { b: b, i: i, r: rowFor('b', i) }; });
       if (cur) list.push({ b: { name: $('bName').value.trim() || 'BH-' + (BO.length + 1) }, i: -1, r: cur });
-      if (!list.length) { $('bList').innerHTML = ''; return; }
+      if (!list.length) { $('bList').innerHTML = '<p class="note" style="margin-top:10px">공을 넣으면(또는 <b>예시 넣기</b>) 여기에 신고서 표와 <b>좌표 열만 복사</b> 단추가 나옵니다.</p>'; return; }
       var com = bCommon();
       var h2 = '<h3>신고서 표</h3><div class="tblwrap" style="max-height:none"><table class="lst"><thead><tr><th>순번</th><th>공번</th><th>위치(주소)</th><th>위치/좌표(경도, 위도)</th><th>굴착 깊이</th><th>굴착 지름</th><th>굴착 목적</th><th>검사</th><th></th></tr></thead><tbody>';
       list.forEach(function (o, k) {
