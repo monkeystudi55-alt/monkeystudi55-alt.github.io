@@ -616,6 +616,36 @@
     }
   }
   // CAD ID 결과 한 줄(X = 동, Y = 북)이나 두 값이 한 칸에 들어오면 나눠 넣는다
+  // CAD ID 결과(X = 동, Y = 북, Z) 모두 찾기. 명령창 여러 줄·F2 기록을 통째로 붙여도 됨
+  function parseIDs(t) {
+    var re = /X\s*=\s*(-?[\d,]*\.?\d+)[\s,;]+Y\s*=\s*(-?[\d,]*\.?\d+)[\s,;]+Z\s*=/gi, m, out = [];
+    while ((m = re.exec(t))) out.push({ x: m[2].replace(/,/g, ''), y: m[1].replace(/,/g, '') }); // 측량 순서 X(북)=CAD Y
+    return out;
+  }
+  function putSlopeIDs(P, here) {
+    if (P.length >= 2) {
+      var a = P[P.length - 2], b = P[P.length - 1];
+      $('sX').value = a.x; $('sY').value = a.y; $('eX').value = b.x; $('eY').value = b.y;
+      toast((P.length > 2 ? 'CAD 점 ' + P.length + '개 중 마지막 두 점을' : 'CAD 두 점을') + ' 시점부(먼저 찍은 점)·종점부(나중 점)에 넣었습니다. X(동)·Y(북)는 측량 순서로 바꿨습니다.');
+    } else {
+      var w = here === 'e' ? 'e' : 's';
+      $(w + 'X').value = P[0].x; $(w + 'Y').value = P[0].y;
+      toast('CAD 점을 ' + (w === 'e' ? '종점부' : '시점부') + '에 넣었습니다. X(동)·Y(북)는 측량 순서로 바꿨습니다.');
+    }
+    later();
+  }
+  function addBoreIDs(P) {
+    P.forEach(function (q) { BO.push({ name: 'BH-' + (BO.length + 1), x: q.x, y: q.y }); });
+    save('coord.bores', BO); toast('CAD 점 ' + P.length + '개를 찍은 순서대로 공으로 넣었습니다. X(동)·Y(북)는 측량 순서로 바꿨습니다.'); later();
+  }
+  function cadBox(id, fn) {
+    var el = $(id);
+    function go(t) { var P = parseIDs(t); if (P.length) { fn(P); el.value = ''; return true; } return false; }
+    el.addEventListener('paste', function (e) { var t = (e.clipboardData || window.clipboardData).getData('text'); e.preventDefault(); if (!go(t)) { el.value = t; toast('X = … Y = … Z = … 줄을 찾지 못했습니다. CAD ID 결과 줄이 들어 있는지 보세요.'); } });
+    el.addEventListener('input', function () { if (/Z\s*=/i.test(el.value)) go(el.value); });
+  }
+  cadBox('sCad', function (P) { putSlopeIDs(P, 's'); });
+  cadBox('bCad', addBoreIDs);
   function splitInto(xId, yId, onMany) {
     var el = $(xId);
     function fromText(t) {
@@ -627,6 +657,8 @@
     }
     el.addEventListener('paste', function (e) {
       var t = (e.clipboardData || window.clipboardData).getData('text');
+      var P = parseIDs(t);
+      if (P.length && (P.length > 1 || /\n.*\S/.test(t.trim()))) { e.preventDefault(); if (xId === 'bX') addBoreIDs(P); else putSlopeIDs(P, xId.charAt(0)); return; }
       if (onMany && /\n.*\S/.test(t.trim())) { e.preventDefault(); onMany(t); return; }
       if (fromText(t)) { e.preventDefault(); later(); }
     });
