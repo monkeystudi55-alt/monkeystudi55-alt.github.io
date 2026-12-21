@@ -410,7 +410,7 @@
     });
     h += '</tbody></table></div>';
     h += '<ul class="tight note"><li>UTM은 WGS84 타원체를 GRS80으로 취급해 0.1 mm 차이가 납니다(타원체 편평률 차이).</li><li>Bessel 왕복 6 mm는 높이를 0으로 두고 측지계를 오가며 생기는 차이입니다. 측지계 변환값 자체의 불확실성(수 m)에 비하면 무시할 수준입니다.</li>' +
-      '<li>시험 지점은 공개 지명의 대략 위치(서울, 백령도, 강릉, 대전, 계룡, 호미곶, 광주, 부산, 목포, 제주, 마라도, 울릉도, 독도)이며, 정밀 측량 기준점 성과와의 대조는 아닙니다.</li></ul>';
+      '<li>시험 지점은 공개 지명의 대략 위치(서울, 백령도, 강릉, 대전, 거창, 호미곶, 광주, 부산, 목포, 제주, 마라도, 울릉도, 독도)이며, 정밀 측량 기준점 성과와의 대조는 아닙니다.</li></ul>';
     h += '<h3>중부원점(GRS80) 대조 예</h3><div class="tblwrap" style="max-height:none"><table class="vt"><thead><tr><th>지점</th><th>위도</th><th>경도</th><th>이 도구 X</th><th>proj4 X</th><th>이 도구 Y</th><th>proj4 Y</th></tr></thead><tbody>';
     v.sample.forEach(function (s) { h += '<tr><td class="t">' + esc(s.name) + '</td><td class="m">' + s.lat + '</td><td class="m">' + s.lon + '</td><td class="m">' + fmtM(s.N) + '</td><td class="m">' + fmtM(s.pN) + '</td><td class="m">' + fmtM(s.E) + '</td><td class="m">' + fmtM(s.pE) + '</td></tr>'; });
     h += '</tbody></table></div>';
