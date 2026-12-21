@@ -547,16 +547,22 @@
       var h2 = '<h3>신고서 표</h3><div class="tblwrap" style="max-height:none"><table class="lst"><thead><tr><th>순번</th><th>공번</th><th>위치(주소)</th><th>위치/좌표(경도, 위도)</th><th>굴착 깊이</th><th>굴착 지름</th><th>굴착 목적</th><th>검사</th><th></th></tr></thead><tbody>';
       list.forEach(function (o, k) {
         var r = o.r, ok = okR(r), p = ok ? bPair(r) : null;
-        h2 += '<tr' + (o.i < 0 ? ' style="opacity:.6" title="아직 추가하지 않은 공"' : '') + '><td>' + (k + 1) + '</td><td class="t">' + esc(o.b.name) + '</td><td class="t">' + (ok && r.place ? esc(r.place.name) : '—') + '</td><td class="two">' + (p ? esc(p.lo + '\n' + p.la) : '<span class="ng">' + esc(r && r.err || '읽을 수 없음') + '</span>') + '</td>' +
+        h2 += '<tr' + (o.i < 0 ? ' style="opacity:.6" title="아직 추가하지 않은 공"' : '') + '><td>' + (k + 1) + '</td><td class="t">' + esc(o.b.name) + '</td><td class="t">' + (ok && r.place ? esc(r.place.name) + ' <button class="btn x2" data-c="' + esc(r.place.name) + '" title="이 칸만 복사">복사</button>' : '—') + '</td><td class="two">' + (p ? esc(p.lo + '\n' + p.la) + '<button class="btn x2" data-c="' + esc(p.lo + '\n' + p.la) + '" title="이 칸만 복사 (경도·위도 두 줄)">복사</button>' : '<span class="ng">' + esc(r && r.err || '읽을 수 없음') + '</span>') + '</td>' +
           ['depth', 'dia', 'pur'].map(function (f) { return o.i < 0 ? '<td class="t">' + esc(com[f]) + '</td>' : '<td><input data-bf="' + f + '" data-bi="' + o.i + '" value="' + esc(o.b[f] != null ? o.b[f] : com[f]) + '"></td>'; }).join('') +
           '<td class="t ' + (r && r.flags && r.flags.length ? 'ng' : 'ok') + '">' + (r && r.flags && r.flags.length ? '⚠ ' + esc(r.flags.join(', ')) : ok ? '✓' : '') + (r && r.fix ? ' <span class="note">(' + esc(r.fix) + ')</span>' : '') + '</td><td>' + (o.i >= 0 ? '<button class="x" data-del-b="' + o.i + '" title="지우기">×</button>' : '') + '</td></tr>';
       });
-      h2 += '</tbody></table></div><div class="bar"><button class="btn fill" id="bCp">신고서 표 복사</button><button class="btn" id="bCpTm">TM 좌표 포함 표 복사</button><span class="note">위치(주소)는 읍면동까지입니다. 지번은 직접 넣으세요.</span></div>';
+      h2 += '</tbody></table></div><div class="bar"><span class="note"><b>신고서 양식에 이미 있는 칸에 넣기:</b></span><button class="btn fill" id="bCpCo">좌표 열만 복사</button><button class="btn" id="bCpLo">위치 열만 복사</button><button class="btn" id="bCpNm">공번 열만 복사</button></div>' +
+        '<p class="note">한글 신고서 표에서 좌표 칸 첫 칸부터 아래로 공 개수만큼 칸을 블록으로 잡고(<kbd>F5</kbd> 뒤 방향키 또는 마우스로 끌기) <kbd>Ctrl</kbd>+<kbd>V</kbd> 하면 칸마다 채워집니다. 붙이는 방법을 물으면 덮어쓰기를 고르고, 텍스트 형식이 아니라 원본 형식(그냥 <kbd>Ctrl</kbd>+<kbd>V</kbd>)으로 붙이세요. 텍스트로 붙이면 한 칸에 다 들어갑니다. 한 칸씩 넣을 때는 표 안의 <b>복사</b> 단추를 쓰면 됩니다. 위치(주소)는 읍면동까지라 지번은 직접 넣으세요.</p>' +
+        '<div class="bar"><span class="note">새 표로 붙이기:</span><button class="btn" id="bCp">신고서 표 통째로 복사</button><button class="btn" id="bCpTm">TM 좌표 포함 표 복사</button></div>';
       $('bList').innerHTML = h2;
       $('bList').querySelectorAll('input[data-bf]').forEach(function (inp) {
         inp.onchange = function () { BO[+inp.dataset.bi][inp.dataset.bf] = inp.value; save('coord.bores', BO); };
       });
       $('bCp').onclick = function () { copyTable(boreTable(false)); };
+      var col = function (j, what) { var T = boreTable(false); copyTable({ head: [], rows: T.rows.map(function (r) { return [r[j]]; }) }, what + ' ' + T.rows.length + '칸을 복사했습니다. 한글 표에서 같은 수의 칸을 블록으로 잡고 붙여 넣으세요.'); };
+      $('bCpCo').onclick = function () { col(3, '좌표'); };
+      $('bCpLo').onclick = function () { col(2, '위치'); };
+      $('bCpNm').onclick = function () { col(1, '공번'); };
       $('bCpTm').onclick = function () { copyTable(boreTable(true)); };
     }
   }
@@ -594,13 +600,13 @@
     return { head: head, rows: rows };
   }
   // 한글·엑셀에 표로 붙도록 HTML 표와 탭 글을 함께 복사한다(칸 안 줄바꿈은 <br>)
-  function copyTable(T) {
+  function copyTable(T, okMsg) {
     if (!T.rows.length) { toast('목록에 추가한 항목이 없습니다. "목록에 추가"를 먼저 누르세요.'); return; }
     var cell = function (v, th) { return '<' + th + ' style="border:1px solid #000;padding:2px 6px">' + esc(v).replace(/\n/g, '<br>') + '</' + th + '>'; };
-    var html = '<table style="border-collapse:collapse">' + '<tr>' + T.head.map(function (h) { return cell(h, 'th'); }).join('') + '</tr>' +
+    var html = '<table style="border-collapse:collapse">' + (T.head.length ? '<tr>' + T.head.map(function (h) { return cell(h, 'th'); }).join('') + '</tr>' : '') +
       T.rows.map(function (r) { return '<tr>' + r.map(function (v) { return cell(v, 'td'); }).join('') + '</tr>'; }).join('') + '</table>';
-    var tsv = [T.head].concat(T.rows).map(function (r) { return r.map(function (v) { v = String(v); return /[\n\t"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join('\t'); }).join('\n');
-    var msg = '표를 복사했습니다. 한글이나 엑셀 표에 붙여 넣으세요.';
+    var tsv = (T.head.length ? [T.head] : []).concat(T.rows).map(function (r) { return r.map(function (v) { v = String(v); return /[\n\t"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join('\t'); }).join('\n');
+    var msg = okMsg || '표를 복사했습니다. 한글이나 엑셀 표에 붙여 넣으세요.';
     try {
       if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
         navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([tsv], { type: 'text/plain' }) })]).then(function () { toast(msg); }, viaSel);
