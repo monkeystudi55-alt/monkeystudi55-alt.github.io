@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>좌표 정리 도구 | 도분초·TM 좌표 일괄 변환과 착오 검사</title>
+<meta name="description" content="수치지형도 TM 좌표(X·Y)와 위경도 도분초를 서로 바꿉니다. 엑셀 표를 통째로 붙여 넣어 한꺼번에 변환하고, X·Y 뒤바뀜, 원점(서부·중부·동부·동해), 가산값 500,000/600,000, 옛 Bessel 좌표 섞임을 행정구역 이름으로 검사합니다. 지도·서버 없이 브라우저 안에서만 계산합니다.">
+<link rel="canonical" href="https://tools.geoenghub.com/coord/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="좌표 정리 도구 | 도분초·TM 일괄 변환과 착오 검사">
+<meta property="og:description" content="엑셀 붙여넣기 일괄 변환, X·Y 뒤바뀜·원점·가산값·Bessel 착오 검사, 보고서 표기 복사.">
+<meta property="og:url" content="https://tools.geoenghub.com/coord/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--hard:#000;--field:#fafafa;--lead:#222;--grid:rgba(0,0,0,.045);--bg:#fafafa;--ink:#000;--sub:#5f5f5f;--line:#e0e0e0;--panel:#f1f1f1;--orange:#ff5b29;--hl:#f5ff80;--red:#d40000;--ok:#0a7d32;
+--sans:"Geist","Noto Sans KR",system-ui,sans-serif;--mono:"Geist Mono","Noto Sans KR",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#111111;--ink:#fafafa;--sub:#b3b3b3;--line:#333333;--panel:#222222;--orange:#ff6a3d;--hl:rgba(245,255,128,.16);--hard:#fafafa;--field:#111111;--lead:#d6d6d6;--grid:rgba(255,255,255,.04);--red:#ff6b6b;--ok:#5fd68a}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans)}
+body{background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+a{color:inherit}
+.top{border-bottom:1px solid var(--hard);background:var(--bg)}
+.top .in{max-width:1280px;margin:0 auto;padding:10px 20px;display:flex;gap:16px;align-items:center;font-size:14px}
+.top a{text-decoration:none}.top b{font-weight:600}
+header.hero{max-width:1280px;margin:0 auto;padding:28px 20px 8px}
+.eyebrow{font:500 13px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--sub)}
+h1{font-size:34px;line-height:1.15;letter-spacing:-.03em;margin:6px 0 8px;color:var(--orange);font-weight:700}
+.lead{max-width:900px;margin:0;color:var(--lead)}
+main{max-width:1280px;margin:0 auto;padding:16px 20px 60px}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:24px;align-items:start}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+.grid>*{min-width:0}
+.card{background:var(--bg);border:1px solid var(--hard);border-radius:12px;box-shadow:5px 5px 0 var(--hard);padding:16px 18px}
+.card+.card,.grid+.card{margin-top:22px}
+h2{font-size:18px;letter-spacing:-.02em;margin:0 0 10px;font-weight:600}
+h3{font-size:15px;margin:14px 0 6px;font-weight:600}
+label.f{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
+select,input[type=text]{width:100%;padding:8px 10px;border:1.5px solid var(--hard);border-radius:8px;background:var(--field);color:var(--ink);font:14px var(--sans)}
+textarea{width:100%;min-height:170px;padding:10px;border:1.5px solid var(--hard);border-radius:8px;font:13.5px/1.6 var(--mono);background:var(--field);color:var(--ink);resize:vertical}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.opts2{display:grid;grid-template-columns:1.6fr 1fr .7fr;gap:8px}
+@media(max-width:640px){.opts,.opts2{grid-template-columns:1fr}}
+.btn{border:1.5px solid var(--hard);background:transparent;color:var(--ink);border-radius:999px;padding:6px 14px;font:600 13px var(--sans);cursor:pointer}
+.btn.fill{background:var(--ink);color:var(--bg)}
+.btn:disabled{opacity:.4;cursor:default}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.note{font-size:12.5px;color:var(--sub)}
+.sum{border:1px solid var(--hard);border-radius:10px;padding:10px 12px;margin:12px 0 0;font-size:14px}
+.sum b{font-family:var(--mono)}
+.warn{background:var(--hl);border:1px solid var(--hard);border-radius:8px;padding:8px 10px;font-size:13.5px;margin:8px 0}
+.warn.bad{border-color:var(--red);border-width:2px}
+.warn button{margin-left:6px}
+@media (prefers-color-scheme:dark){.warn{background:#f5ff80;color:#000;border-color:#000}.warn .btn{color:#000;border-color:#000}.warn.bad{border-color:#d40000}}
+.tblwrap{overflow:auto;max-height:520px;margin-top:12px;border:1px solid var(--hard);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:right;white-space:nowrap}
+th{background:var(--panel);font-weight:600;position:sticky;top:0;text-align:center}
+td.t{text-align:left}
+td.m,th.m{font-family:var(--mono)}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:var(--panel)}
+tr.sel td{background:var(--hl)!important}
+@media (prefers-color-scheme:dark){tr.sel td{color:#000;background:#f5ff80!important}}
+.ok{color:var(--ok);font-weight:600}.ng{color:var(--red);font-weight:700}
+.kv{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;font-size:14px}
+.kv dt{color:var(--sub);font-size:13px}.kv dd{margin:0;font-family:var(--mono);font-size:15px;word-break:break-all}
+.kv button{padding:3px 10px;font-size:12px}
+.place{font-size:20px;font-weight:700;letter-spacing:-.02em;margin:2px 0 6px}
+.place small{font-size:13px;font-weight:500;color:var(--sub)}
+.alts{font-size:13px;margin:6px 0 0;padding-left:18px}.alts li{margin:3px 0}
+.vt td,.vt th{font-size:12.5px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:999px;padding:8px 16px;font-size:13.5px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+details.help{margin:10px 0 0;font-size:13.5px}details.help summary{cursor:pointer;font-weight:600}
+ul.tight{margin:6px 0;padding-left:20px}ul.tight li{margin:3px 0}
+footer{max-width:1280px;margin:0 auto;padding:0 20px 40px;font-size:13px;color:var(--sub)}
+footer li{margin:3px 0}
+</style>
+</head>
+<body>
+<div class="top"><div class="in"><a href="/"><b>엔지니어의 작업대</b></a><span>/</span><span>좌표 정리 도구</span></div></div>
+<header class="hero">
+  <div class="eyebrow">TM ↔ 도분초 · 일괄 변환 · 착오 검사</div>
+  <h1>좌표 정리 도구</h1>
+  <p class="lead">수치지형도의 TM 좌표(X·Y)와 위경도(도분초·십진도)를 서로 바꿉니다. 엑셀 표를 통째로 붙여 넣으면 한꺼번에 바꾸고, <b>X·Y 뒤바뀜, 원점 착오, 가산값 500,000/600,000 착오, 옛 Bessel 좌표 섞임</b>을 행정구역 이름으로 검사합니다. 지도도, 서버도 쓰지 않습니다. 입력한 좌표는 이 브라우저 밖으로 나가지 않습니다.</p>
+</header>
+<main>
+<div class="grid">
+<section class="card">
+  <h2>1. 좌표 붙여 넣기</h2>
+  <textarea id="src" spellcheck="false" placeholder="한 줄에 한 점. 엑셀에서 복사해 그대로 붙여 넣으세요.&#10;&#10;번호&#9;X&#9;Y&#10;BH-1&#9;408479.17&#9;222400.71&#10;&#10;또는 37°33′59.12″N 126°58′41.53″E · 37.566422, 126.978203 · 37-33-59.12  126-58-41.53"></textarea>
+  <div class="bar">
+    <button class="btn fill" id="run">변환·검사</button>
+    <button class="btn" id="ex1">예시: 시추공 TM 좌표</button>
+    <button class="btn" id="ex2">예시: 도분초</button>
+    <button class="btn" id="clr">지우기</button>
+    <span class="note">붙여 넣으면 바로 계산합니다.</span>
+  </div>
+  <h3>입력 좌표</h3>
+  <div class="opts">
+    <div><label class="f" for="inCrs">좌표계</label><select id="inCrs"></select></div>
+    <div><label class="f" for="inOrder">두 값의 순서 (평면 좌표)</label>
+      <select id="inOrder"><option value="auto">자동 판별</option><option value="NE">X(북), Y(동) — 측량 성과 관례</option><option value="EN">Y(동), X(북) — CAD 순서</option></select></div>
+    <div><label class="f" for="site">과업 위치 (선택, 검사가 더 정확해짐)</label><input id="site" type="text" placeholder="예: 계룡시 두마면" autocomplete="off"></div>
+  </div>
+  <h3>내보낼 형식</h3>
+  <div class="opts2">
+    <div><label class="f" for="style">도분초 표기</label>
+      <select id="style"><option value="sym">37°33′59.12″N</option><option value="ascii">37°33'59.12"N (키보드 기호)</option><option value="kor">북위 37도 33분 59.12초</option><option value="hyphen">37-33-59.12</option><option value="dm">37°33.9853′N (도·분)</option></select></div>
+    <div><label class="f" for="outCrs">TM 좌표계 (X·Y 열)</label><select id="outCrs"></select></div>
+    <div><label class="f" for="dec">초 소수 자리</label><select id="dec"><option>0</option><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
+  </div>
+  <div id="sum"></div>
+  <div class="tblwrap" id="tblwrap" hidden><table id="tbl"></table></div>
+  <div class="bar" id="outbar" hidden>
+    <button class="btn fill" id="cpTbl">표 복사 (엑셀·한글에 붙여넣기)</button>
+    <button class="btn" id="csv">CSV 내려받기</button>
+    <span class="note">행을 누르면 오른쪽에 그 점의 상세가 나옵니다.</span>
+  </div>
+</section>
+
+<aside class="card" id="detail">
+  <h2>2. 선택한 점</h2>
+  <div id="det"><p class="note">왼쪽에 좌표를 붙여 넣으면 첫 점이 여기 나옵니다.</p></div>
+</aside>
+</div>
+
+<section class="card">
+  <h2>3. 착오 검사가 잡는 것</h2>
+  <p class="note" style="font-size:14px;color:var(--lead)">좌표 변환 공식은 어느 계산기나 같습니다. 실무 사고는 공식이 아니라 <b>어떤 좌표계의 숫자인지 잘못 알고 넣는 데서</b> 납니다. 이 도구는 숫자 하나를 가능한 좌표계 17가지와 두 가지 순서로 모두 풀어 본 뒤, 육지에 떨어지는지, 원점의 관할 경도 안에 드는지, 과업 위치와 맞는지로 가장 그럴듯한 해석을 고릅니다.</p>
+  <div class="tblwrap" style="max-height:none"><table class="vt">
+    <thead><tr><th>착오</th><th>어긋나는 크기</th><th>흔한 원인</th><th>검사 방법</th></tr></thead>
+    <tbody>
+      <tr><td class="t">X·Y 뒤바뀜</td><td class="t">수백 km (대개 바다·국외)</td><td class="t">측량 성과는 X=북, CAD는 X=동</td><td class="t">두 순서를 모두 풀어 육지·관할 경도에 드는 쪽</td></tr>
+      <tr><td class="t">원점 착오 (서부·중부·동부·동해)</td><td class="t">약 180 km 동서</td><td class="t">경계 지역 과업, 원점 표기 없는 성과표</td><td class="t">원점별 관할 경도(±1°) 안에 드는지</td></tr>
+      <tr><td class="t">가산값 착오 (X 500,000 ↔ 600,000)</td><td class="t" id="addShift">약 100 km 남북</td><td class="t">2002~2009년 성과·옛 도면</td><td class="t">둘 다 육지면 과업 위치로 판단, 없으면 다른 해석을 함께 보여 줌</td></tr>
+      <tr><td class="t">옛 Bessel 좌표 섞임</td><td class="t" id="besShift">약 310~320 m</td><td class="t">2002년 이전 준공도·지적 성과</td><td class="t">숫자만으로는 가릴 수 없음 → 가산값 500,000 해석일 때 항상 경고</td></tr>
+      <tr><td class="t">한 점만 오타</td><td class="t">자릿수만큼</td><td class="t">손으로 옮겨 적기</td><td class="t">나머지 점들 중앙에서 멀리 떨어진 점 표시</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">위치 이름은 읍면동 대표점 중 가장 가까운 곳입니다(경계 근처에서는 이웃 읍면동이 나올 수 있음). 육지 판정은 시도 경계를 단순화한 선을 쓰므로 해안선에서 수백 m 오차가 있습니다.</p>
+</section>
+
+<section class="card">
+  <h2>4. 계산 정확도 검증</h2>
+  <div id="verify"><p class="note">검증표를 불러오는 중…</p></div>
+</section>
+</main>
+<footer>
+  <h3>근거와 출처</h3>
+  <ul>
+    <li>평면직각좌표 원점·가산값: 국토지리정보원 고시 기준. 2010년 이후 원점(EPSG 5185~5188)은 위도 38°, 경도 125°·127°·129°·131°, 축척계수 1, 가산값 X(북) 600,000 m·Y(동) 200,000 m. 2002~2009년 체계(5180~5184)는 X 가산 500,000 m(제주 550,000 m). 옛 Bessel 체계(5173~5177)는 원점 경도가 10.405″ 동쪽입니다.</li>
+    <li>횡메르카토르 계산: Krüger 급수 6차(C. F. F. Karney, "Transverse Mercator with an accuracy of a few nanometers", J. Geodesy 85, 2011). 경위도는 GRS80 기준(WGS84와 1 mm 미만 차이).</li>
+    <li>Bessel → GRS80: 7변수 변환(이동 −115.80, 474.99, 674.11 m · 회전 1.16, −2.31, −1.63″ · 배율 6.43 ppm, EPSG·proj에서 널리 쓰는 값). 지역에 따라 국토지리정보원 지역별 변환값과 수 m 차이가 날 수 있으니, 정밀 측량 성과는 측량 기관의 변환값을 따르세요.</li>
+    <li>행정구역 이름: 통계청 SGIS 행정동 경계(공공누리 제1유형)를 가공한 <a href="https://github.com/vuski/admdongkor">vuski/admdongkor</a>(CC BY 4.0, 2026-10-01판) 읍면동 대표점. 육지 판정: 통계청 센서스용 행정구역경계(2013), <a href="https://github.com/southkorea/southkorea-maps">southkorea-maps</a> 단순화본.</li>
+    <li>이 페이지는 지도·위성영상을 쓰지 않으며, 좌표를 영상 위에 표시하지 않습니다. 사용자가 입력한 숫자만 브라우저 안에서 계산합니다.</li>
+  </ul>
+  <p><a href="/">엔지니어의 작업대</a>의 다른 도구 · 만든 과정은 <a href="https://blog.geoenghub.com/">작업대 제작기</a>에 기록해 두었습니다. · <a href="/privacy/">개인정보처리방침</a></p>
+</footer>
+<div class="toast" id="toast"></div>
+<script src="js/coord.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

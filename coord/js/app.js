@@ -1,0 +1,362 @@
+/* 좌표 정리 도구 화면 — 지도·서버 없음. 행정구역 자료만 같은 사이트에서 읽는다. */
+(function () {
+  'use strict';
+  var C = window.COORD, $ = function (id) { return document.getElementById(id); };
+  var FAM = { '5185': 0, '5186': 0, '5187': 0, '5188': 0, '5179': 1, '5180': 2, '5181': 2, '5182': 2, '5183': 2, '5184': 2, '5173': 3, '5174': 3, '5175': 3, '5176': 3, '5177': 3, '32652': 4, '32651': 4 };
+  var IDS = C.CRS.map(function (c) { return c.id; });
+  var st = { res: null, sel: 0 };
+
+  // ── 선택 목록 채우기 ──
+  function fillCrs(sel, extra) {
+    var html = extra, groups = {};
+    C.CRS.forEach(function (c) { (groups[c.group] = groups[c.group] || []).push(c); });
+    Object.keys(groups).forEach(function (g) {
+      html += '<optgroup label="' + g + '">' + groups[g].map(function (c) { return '<option value="' + c.id + '">' + c.label + ' · EPSG:' + c.id + '</option>'; }).join('') + '</optgroup>';
+    });
+    sel.innerHTML = html;
+  }
+  fillCrs($('inCrs'), '<option value="auto">자동 판별 (추천)</option><option value="geo">위경도 (도분초·십진도)</option>');
+  fillCrs($('outCrs'), '<option value="auto">자동 (입력과 같은 원점, 위경도 입력이면 경도로 추천)</option>');
+
+  // ── 행정구역 자료 ──
+  var PL = null, plErr = null;
+  function loadPlaces() {
+    if (PL || plErr) return Promise.resolve(PL);
+    var get = function (u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); }); };
+    return Promise.all([get('../seismic-coef/data/sido.json'), get('../seismic-coef/data/addr_emd.json')]).then(function (d) {
+      var sido = d[0].map(function (f) {
+        var b = [999, 999, -999, -999];
+        f.r.forEach(function (ring) { ring.forEach(function (p) { if (p[0] < b[0]) b[0] = p[0]; if (p[1] < b[1]) b[1] = p[1]; if (p[0] > b[2]) b[2] = p[0]; if (p[1] > b[3]) b[3] = p[1]; }); });
+        return { name: f.name, r: f.r, b: b };
+      });
+      var A = d[1], grid = {};
+      A.emd.forEach(function (e, i) { var k = Math.floor(e[2] * 10) + ',' + Math.floor(e[3] * 10); (grid[k] = grid[k] || []).push(i); });
+      PL = { sido: sido, A: A, grid: grid };
+      return PL;
+    }).catch(function (e) { plErr = e; return null; });
+  }
+  function pip(lon, lat, ring) {
+    var inside = false;
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      var xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+      if (((yi > lat) !== (yj > lat)) && (lon < (xj - xi) * (lat - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+  function inLand(lat, lon) {
+    for (var i = 0; i < PL.sido.length; i++) {
+      var s = PL.sido[i], b = s.b;
+      if (lon < b[0] || lon > b[2] || lat < b[1] || lat > b[3]) continue;
+      var c = false;
+      for (var k = 0; k < s.r.length; k++) if (pip(lon, lat, s.r[k])) c = !c;
+      if (c) return true;
+    }
+    return false;
+  }
+  function nearestEmd(lat, lon) {
+    var A = PL.A, best = null, bd = 1e18, la = Math.floor(lat * 10), lo = Math.floor(lon * 10);
+    for (var r = 1; r <= 4 && !best; r += 3) {
+      for (var i = la - r; i <= la + r; i++) for (var j = lo - r; j <= lo + r; j++) {
+        var l = PL.grid[i + ',' + j]; if (!l) continue;
+        l.forEach(function (k) { var e = A.emd[k], d = C.dist(lat, lon, e[2], e[3]); if (d < bd) { bd = d; best = e; } });
+      }
+    }
+    return best ? { e: best, d: bd } : null;
+  }
+  // 육지(또는 해안 3 km 안)면 위치 정보, 아니면 null
+  function placeAt(lat, lon, needName) {
+    if (!PL) return { name: '(행정구역 자료 없음)', unknown: true };
+    if (lat < 32.8 || lat > 38.9 || lon < 124.3 || lon > 132.2) return null;
+    var land = inLand(lat, lon), ne = null;
+    if (!land) { ne = nearestEmd(lat, lon); if (!ne || ne.d > 3000) return null; }
+    if (!needName) return { land: land };
+    ne = ne || nearestEmd(lat, lon);
+    if (!ne) return { name: '육지', land: land };
+    var A = PL.A, sg = A.sgg[ne.e[0]], sd = A.sido[sg[0]];
+    return { sido: sd, sgg: sg[1], emd: ne.e[1], d: ne.d, land: land, name: sd + ' ' + sg[1] + ' ' + ne.e[1] };
+  }
+  // 과업 위치 입력과 맞는가: 시도·시군구 이름이 들어 있거나, 같은 이름 읍면동 대표점이 8 km 안이면 맞음(어느 한 낱말만 맞아도 됨)
+  function siteMatch(place, site, lat, lon) {
+    if (!site || !place || !place.name || !PL) return false;
+    var big = (place.sido + place.sgg).replace(/\s/g, '');
+    return site.split(/\s+/).filter(Boolean).some(function (t) {
+      var core = t.replace(/(특별자치시|특별자치도|특별시|광역시|시|군|구|읍|면|동|도|리)$/, '');
+      if (core.length < 2 && t.length < 2) return false;
+      if (core.length >= 2 && big.indexOf(core) >= 0) return true;
+      if (/(읍|면|동|가)$/.test(t) || core.length >= 2) {
+        return PL.A.emd.some(function (e) { return (e[1] === t || (core.length >= 2 && e[1].indexOf(core) === 0)) && C.dist(lat, lon, e[2], e[3]) < 8000; });
+      }
+      return false;
+    });
+  }
+  function beltOK(id, lon) {
+    if (id === '5179') return lon > 124 && lon < 132.5;
+    if (id === '32652') return lon > 125.5 && lon < 132.5;
+    if (id === '32651') return lon > 120 && lon < 126.5;
+    return Math.abs(lon - C.BYID[id].lon0) <= 1.25;
+  }
+
+  // ── 입력 읽기 ──
+  function readRows(text) {
+    var orderHint = null;
+    var clean = String(text || '').replace(/(^|[\s,;\t(])([XxYyNnEe])\s*[=:：]\s*(?=[-+\d])/g, function (m, p, l) {
+      if (!orderHint) orderHint = /[YyEe]/.test(l) ? 'EN' : 'NE';
+      return p;
+    });
+    var T = C.parseTable(clean), rows = [];
+    T.rows.forEach(function (r, i) {
+      var cells = T.valCols.map(function (j) { return r[j]; }).filter(function (x) { return x != null && x !== ''; });
+      var name = T.nameCol >= 0 ? (r[T.nameCol] || '') : '';
+      if (!T.valCols.length && r.length) cells = r.slice();
+      var A = cells[0], B = cells[1];
+      var joinTry = function (k) {
+        var a = cells.slice(0, k).join(' '), b = cells.slice(k, 2 * k).join(' ');
+        var pa = C.parseAngle(a), pb = C.parseAngle(b);
+        if (pa && pb && C.guessGeo(pa.deg, pb.deg)) { A = a; B = b; return true; }
+        return false;
+      };
+      if (cells.length === 6) joinTry(3); else if (cells.length === 4) joinTry(2);
+      rows.push({ i: i, name: name, rawA: A, rawB: B, raw: cells.join('  ') });
+    });
+    return { rows: rows, header: T.header, orderHint: orderHint };
+  }
+
+  // ── 해석 고르기 ──
+  function famRank(id, swap) { return FAM[id] * 2 + (swap ? 1 : 0); }
+  function evalHyp(rows, id, swap, site) {
+    var step = Math.max(1, Math.floor(rows.length / 60)), land = 0, belt = 0, sm = 0, n = 0, first = null;
+    for (var i = 0; i < rows.length; i += step) {
+      var r = rows[i]; if (!isFinite(r.a) || !isFinite(r.b)) continue;
+      var N = swap ? r.b : r.a, E = swap ? r.a : r.b, g;
+      try { g = C.toGeo(id, N, E); } catch (e) { continue; }
+      n++;
+      var p = placeAt(g.lat, g.lon, !!site || !first);
+      if (p) { land++; if (beltOK(id, g.lon)) belt++; if (site && siteMatch(p, site, g.lat, g.lon)) sm++; if (!first) first = { lat: g.lat, lon: g.lon, place: p }; }
+    }
+    return { id: id, swap: swap, n: n, land: land, belt: belt, site: sm, score: land * 2 + belt + sm * 3, first: first };
+  }
+  function better(x, y) { // x가 y보다 나은가
+    if (x.score !== y.score) return x.score > y.score;
+    return famRank(x.id, x.swap) < famRank(y.id, y.swap);
+  }
+
+  function compute() {
+    var text = $('src').value, site = $('site').value.trim();
+    var R = readRows(text);
+    if (!R.rows.length) { st.res = null; render(); return; }
+    var inCrs = $('inCrs').value, inOrder = $('inOrder').value;
+    if (inOrder === 'auto' && R.orderHint) inOrder = R.orderHint;
+    // 경위도인지 평면인지
+    var geoCnt = 0, tmCnt = 0;
+    R.rows.forEach(function (r) {
+      var pa = C.parseAngle(r.rawA), pb = C.parseAngle(r.rawB);
+      r.pa = pa; r.pb = pb; r.a = C.num(r.rawA); r.b = C.num(r.rawB);
+      if (pa && pb && C.guessGeo(pa.deg, pb.deg)) geoCnt++;
+      else if (isFinite(r.a) && isFinite(r.b) && Math.abs(r.a) > 1000 && Math.abs(r.b) > 1000) tmCnt++;
+    });
+    var mode = inCrs === 'geo' ? 'geo' : inCrs !== 'auto' ? 'tm' : (geoCnt >= tmCnt && geoCnt > 0 ? 'geo' : 'tm');
+    var res = { mode: mode, rows: R.rows, header: R.header, notes: [], chosen: null, alts: [], site: site };
+
+    if (mode === 'geo') {
+      R.rows.forEach(function (r) {
+        var g = r.pa && r.pb ? C.guessGeo(r.pa.deg, r.pb.deg) : null;
+        if (!g) { r.err = '위경도로 읽을 수 없음'; return; }
+        r.lat = g.lat; r.lon = g.lon; r.swapIn = g.swapped;
+      });
+      var sw = R.rows.filter(function (r) { return r.swapIn; }).length;
+      if (sw) res.notes.push({ lv: 'info', t: sw + '개 점은 경도·위도 순서로 적혀 있어 위도·경도로 바로잡아 읽었습니다.' });
+    } else {
+      var ids = inCrs === 'auto' ? IDS : [inCrs];
+      var orders = inOrder === 'auto' ? [false, true] : [inOrder === 'EN'];
+      var all = [];
+      IDS.forEach(function (id) { [false, true].forEach(function (sw) { all.push(evalHyp(R.rows, id, sw, site)); }); });
+      var allowed = all.filter(function (h) { return ids.indexOf(h.id) >= 0 && orders.indexOf(h.swap) >= 0; });
+      var best = allowed.reduce(function (m, h) { return !m || better(h, m) ? h : m; }, null);
+      var bestAll = all.reduce(function (m, h) { return !m || better(h, m) ? h : m; }, null);
+      res.chosen = best;
+      res.bestAll = bestAll;
+      // 다른 그럴듯한 해석: 모든 점이 육지이고 관할 경도 안
+      res.alts = all.filter(function (h) { return h !== best && h.n && h.land === h.n && h.belt === h.n && h.first; })
+        .sort(function (x, y) { return better(x, y) ? -1 : 1; });
+      R.rows.forEach(function (r) {
+        if (!isFinite(r.a) || !isFinite(r.b)) { r.err = '숫자 두 개를 찾지 못함'; return; }
+        var N = best.swap ? r.b : r.a, E = best.swap ? r.a : r.b, g = C.toGeo(best.id, N, E);
+        r.N = N; r.E = E; r.lat = g.lat; r.lon = g.lon;
+      });
+      var c = C.BYID[best.id];
+      if (best.n && best.land < best.n && bestAll.score > best.score && (bestAll.id !== best.id || bestAll.swap !== best.swap)) {
+        res.notes.push({ lv: 'bad', t: '선택한 해석으로는 ' + (best.n - best.land) + '개 점이 바다·국외에 떨어집니다. ' + hypLabel(bestAll) + '(으)로 읽으면 ' + bestAll.land + '/' + bestAll.n + '개가 육지' + (bestAll.first ? ', 첫 점은 ' + bestAll.first.place.name + ' 부근' : '') + '입니다.', fix: bestAll });
+      }
+      if (best.swap && inOrder === 'auto') res.notes.push({ lv: 'warn', t: '두 값의 순서를 Y(동), X(북)로 읽었습니다. CAD에서 복사한 좌표로 보입니다. 측량 성과표는 보통 X(북)가 먼저입니다.' });
+      if (inCrs === 'auto' && FAM[best.id] !== 0) res.notes.push({ lv: 'warn', t: '지금 수치지형도 체계(GRS80, X 가산 600,000)가 아니라 ' + c.label + '(으)로 판별했습니다. 성과표의 좌표계 표기를 꼭 확인하세요.' });
+      if (FAM[best.id] === 2) res.notes.push({ lv: 'warn', t: 'X 가산값 500,000 체계입니다. 2002년 이전 옛 Bessel 좌표도 숫자 범위가 같아 숫자만으로는 구별되지 않습니다. 옛 Bessel 좌표라면 실제 위치가 약 310~320 m 어긋나니, 성과의 측지계(세계/Bessel)를 확인하세요.' });
+      if (FAM[best.id] === 3) res.notes.push({ lv: 'warn', t: '옛 Bessel 좌표는 7변수 변환을 거치므로 지역에 따라 수 m 오차가 있을 수 있습니다.' });
+      if (site && best.site === 0 && best.n) res.notes.push({ lv: 'bad', t: '과업 위치 "' + site + '"와 맞는 점이 없습니다. 좌표계나 과업 위치 입력을 확인하세요.' });
+      var famAlt = res.alts.filter(function (h) { return FAM[h.id] !== FAM[best.id] && C.dist(h.first.lat, h.first.lon, best.first ? best.first.lat : 0, best.first ? best.first.lon : 0) > 5000; })[0];
+      if (inCrs !== 'auto' && bestAll && (bestAll.id !== best.id || bestAll.swap !== best.swap) && bestAll.land === bestAll.n && bestAll.score >= best.score && bestAll.first) {
+        res.notes.push({ lv: 'info', t: '자동 판별이었다면 ' + hypLabel(bestAll) + '(으)로 읽었을 것입니다(첫 점 ' + bestAll.first.place.name + ' 부근). 고른 좌표계가 맞는지 확인하세요.', fix: bestAll });
+      } else if (famAlt && !site) res.notes.push({ lv: 'info', t: '같은 숫자를 ' + hypLabel(famAlt) + '(으)로 읽어도 육지(' + famAlt.first.place.name + ' 부근)입니다. 과업 위치를 넣으면 어느 쪽인지 자동으로 가립니다.' });
+    }
+    // 위치 이름·튀는 점
+    var ok = R.rows.filter(function (r) { return isFinite(r.lat); });
+    ok.forEach(function (r) { r.place = placeAt(r.lat, r.lon, true); r.flags = []; if (!r.place) r.flags.push('바다·국외'); else if (site && !siteMatch(r.place, site, r.lat, r.lon)) r.flags.push('과업 위치와 다름'); });
+    if (ok.length >= 3) {
+      var med = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); return a[a.length >> 1]; };
+      var mla = med(ok.map(function (r) { return r.lat; })), mlo = med(ok.map(function (r) { return r.lon; }));
+      ok.forEach(function (r) { r.dmed = C.dist(r.lat, r.lon, mla, mlo); });
+      var md = med(ok.map(function (r) { return r.dmed; }));
+      var lim = Math.max(5000, md * 8);
+      ok.forEach(function (r) { if (r.dmed > lim) r.flags.push('다른 점들과 ' + fmtKm(r.dmed) + ' 떨어짐 (오타?)'); });
+    }
+    var bad = R.rows.filter(function (r) { return r.err || (r.flags && r.flags.length); }).length;
+    res.bad = bad;
+    // 내보낼 TM 좌표계
+    var oc = $('outCrs').value;
+    if (oc === 'auto') {
+      if (mode === 'tm' && res.chosen) oc = FAM[res.chosen.id] === 0 ? res.chosen.id : C.beltFor(medLon(ok));
+      else oc = C.beltFor(medLon(ok));
+    }
+    res.outCrs = oc;
+    ok.forEach(function (r) { var t = C.fromGeo(oc, r.lat, r.lon); r.oN = t.N; r.oE = t.E; });
+    st.res = res; if (st.sel >= R.rows.length) st.sel = 0;
+    render();
+  }
+  function medLon(rows) { if (!rows.length) return 127; var a = rows.map(function (r) { return r.lon; }).sort(function (x, y) { return x - y; }); return a[a.length >> 1]; }
+  function hypLabel(h) { return C.BYID[h.id].label + (h.swap ? ' · Y(동), X(북) 순서' : ''); }
+  function fmtKm(m) { return m >= 10000 ? (m / 1000).toFixed(0) + ' km' : m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m.toFixed(0) + ' m'; }
+  function fmtM(v) { return v.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  // ── 그리기 ──
+  function fmtOpts() { return { style: $('style').value, dec: +$('dec').value }; }
+  function cols(r) {
+    var o = fmtOpts();
+    return {
+      lat: C.fmtDMS(r.lat, 'lat', o), lon: C.fmtDMS(r.lon, 'lon', o),
+      dlat: r.lat.toFixed(7), dlon: r.lon.toFixed(7),
+      X: r.oN.toFixed(3), Y: r.oE.toFixed(3)
+    };
+  }
+  function render() {
+    var res = st.res;
+    $('tblwrap').hidden = $('outbar').hidden = !res;
+    if (!res) { $('sum').innerHTML = ''; $('det').innerHTML = '<p class="note">왼쪽에 좌표를 붙여 넣으면 첫 점이 여기 나옵니다.</p>'; return; }
+    var oc = C.BYID[res.outCrs];
+    var h = '<div class="sum">';
+    if (res.mode === 'geo') h += '입력: <b>위경도</b>';
+    else h += '입력 해석: <b>' + esc(C.BYID[res.chosen.id].label) + '</b> (EPSG:' + res.chosen.id + '), 순서 <b>' + (res.chosen.swap ? 'Y(동), X(북)' : 'X(북), Y(동)') + '</b>';
+    h += ' · ' + res.rows.length + '점 중 문제 <b class="' + (res.bad ? 'ng' : 'ok') + '">' + res.bad + '</b>개';
+    if (plErr) h += '<div class="warn">행정구역 자료를 불러오지 못해 위치 검사를 건너뛰었습니다(' + esc(plErr.message) + ').</div>';
+    res.notes.forEach(function (n, k) {
+      h += '<div class="warn' + (n.lv === 'bad' ? ' bad' : '') + '">' + (n.lv === 'info' ? 'ℹ ' : '⚠ ') + esc(n.t) + (n.fix ? '<button class="btn" data-fix="' + k + '">이 해석으로 바꾸기</button>' : '') + '</div>';
+    });
+    $('sum').innerHTML = h + '</div>';
+    $('sum').querySelectorAll('button[data-fix]').forEach(function (b) {
+      b.onclick = function () { var f = res.notes[+b.dataset.fix].fix; $('inCrs').value = f.id; $('inOrder').value = f.swap ? 'EN' : 'NE'; compute(); };
+    });
+    var t = '<thead><tr><th>#</th><th>이름</th><th>위도</th><th>경도</th><th>위도(°)</th><th>경도(°)</th><th>X(북) m</th><th>Y(동) m</th><th>위치 (가장 가까운 읍면동)</th><th>검사</th></tr></thead><tbody>';
+    res.rows.forEach(function (r, i) {
+      var sel = i === st.sel ? ' class="sel"' : '';
+      if (r.err || !isFinite(r.lat)) { t += '<tr data-i="' + i + '"' + sel + '><td>' + (i + 1) + '</td><td class="t">' + esc(r.name) + '</td><td class="t" colspan="7">' + esc(r.raw) + '</td><td class="t ng">' + esc(r.err || '읽을 수 없음') + '</td></tr>'; return; }
+      var c = cols(r);
+      t += '<tr data-i="' + i + '"' + sel + '><td>' + (i + 1) + '</td><td class="t">' + esc(r.name) + '</td><td class="m">' + c.lat + '</td><td class="m">' + c.lon + '</td><td class="m">' + c.dlat + '</td><td class="m">' + c.dlon + '</td><td class="m">' + fmtM(r.oN) + '</td><td class="m">' + fmtM(r.oE) + '</td><td class="t">' + esc(r.place ? r.place.name : '—') + '</td><td class="t ' + (r.flags.length ? 'ng' : 'ok') + '">' + (r.flags.length ? '⚠ ' + esc(r.flags.join(', ')) : '✓') + '</td></tr>';
+    });
+    $('tbl').innerHTML = t + '</tbody>';
+    $('tbl').querySelectorAll('tbody tr').forEach(function (tr) { tr.onclick = function () { st.sel = +tr.dataset.i; render(); }; });
+    $('tbl').querySelector('thead tr').children[6].title = $('tbl').querySelector('thead tr').children[7].title = oc.label;
+    renderDetail();
+  }
+  function renderDetail() {
+    var res = st.res, r = res.rows[st.sel];
+    if (!r || !isFinite(r.lat)) { $('det').innerHTML = '<p class="note">이 행은 좌표로 읽지 못했습니다: ' + esc(r ? r.raw : '') + '</p>'; return; }
+    var c = cols(r), oc = C.BYID[res.outCrs];
+    var line = '위도 ' + c.lat + ', 경도 ' + c.lon;
+    var rep = (r.name ? r.name + ': ' : '') + line + ' (X ' + fmtM(r.oN) + ' m, Y ' + fmtM(r.oE) + ' m, ' + oc.label.replace(/\s*\(.*\)/, '') + ' ' + (oc.ell === 'BESSEL' ? 'Bessel' : 'GRS80') + ')';
+    var items = [
+      ['위도', c.lat], ['경도', c.lon], ['위경도 한 줄', line], ['십진도', c.dlat + ', ' + c.dlon],
+      ['X(북), Y(동)', r.oN.toFixed(3) + ', ' + r.oE.toFixed(3)], ['CAD 순서 Y,X', r.oE.toFixed(3) + ',' + r.oN.toFixed(3)], ['보고서 문장', rep]
+    ];
+    var h = '<div class="note">' + (r.name ? esc(r.name) + ' · ' : '') + (st.sel + 1) + '번째 점</div>';
+    h += '<div class="place">' + (r.place ? esc(r.place.name) + ' <small>부근 (읍면동 대표점에서 ' + fmtKm(r.place.d) + ')</small>' : '<span class="ng">바다 또는 국외</span>') + '</div>';
+    h += r.flags.length ? '<div class="warn bad">⚠ ' + esc(r.flags.join(', ')) + '</div>' : '<div class="ok" style="font-size:13.5px">✓ 육지, 다른 점들과 같은 곳에 있음' + (res.site ? ', 과업 위치와 맞음' : '') + '</div>';
+    h += '<dl class="kv" style="margin-top:10px">' + items.map(function (it, k) { return '<dt>' + it[0] + '</dt><dd>' + esc(it[1]) + '</dd><button class="btn" data-cp="' + k + '">복사</button>'; }).join('') + '</dl>';
+    h += '<p class="note">X·Y는 ' + esc(oc.label) + ' (EPSG:' + oc.id + ') 기준입니다. 위 "TM 좌표계"에서 바꿀 수 있습니다.</p>';
+    if (res.mode === 'tm' && res.alts.length) {
+      h += '<h3>같은 숫자를 다르게 읽으면</h3><ul class="alts">';
+      res.alts.slice(0, 6).forEach(function (a) {
+        var N = a.swap ? r.b : r.a, E = a.swap ? r.a : r.b, g = C.toGeo(a.id, N, E), p = placeAt(g.lat, g.lon, true);
+        h += '<li>' + esc(hypLabel(a)) + ': ' + (p ? esc(p.name) : '바다·국외') + ' <span class="note">(' + fmtKm(C.dist(g.lat, g.lon, r.lat, r.lon)) + ' 차이)</span></li>';
+      });
+      h += '</ul>';
+    }
+    $('det').innerHTML = h;
+    $('det').querySelectorAll('button[data-cp]').forEach(function (b) { b.onclick = function () { copy(items[+b.dataset.cp][1]); }; });
+  }
+
+  // ── 복사·내보내기 ──
+  function tableRows() {
+    var res = st.res, oc = C.BYID[res.outCrs];
+    var head = ['번호', '이름', '위도', '경도', '위도(십진)', '경도(십진)', 'X(북) ' + oc.label, 'Y(동) ' + oc.label, '위치(가장 가까운 읍면동)', '검사'];
+    var out = [head];
+    res.rows.forEach(function (r, i) {
+      if (!isFinite(r.lat)) { out.push([i + 1, r.name, r.raw, '', '', '', '', '', '', r.err || '읽을 수 없음']); return; }
+      var c = cols(r);
+      out.push([i + 1, r.name, c.lat, c.lon, c.dlat, c.dlon, c.X, c.Y, r.place ? r.place.name : '바다·국외', r.flags.length ? r.flags.join(', ') : '정상']);
+    });
+    return out;
+  }
+  $('cpTbl').onclick = function () { copy(tableRows().map(function (r) { return r.join('\t'); }).join('\n'), '표를 복사했습니다. 엑셀이나 한글 표에 붙여 넣으세요.'); };
+  $('csv').onclick = function () {
+    var csv = tableRows().map(function (r) { return r.map(function (v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = '좌표변환_' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  };
+  function copy(text, msg) {
+    var done = function () { toast(msg || '복사했습니다: ' + (text.length > 40 ? text.slice(0, 40) + '…' : text)); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+    function fallback() { var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('복사 실패: 직접 선택해 복사하세요'); } ta.remove(); }
+  }
+  var tt; function toast(m) { var t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(function () { t.classList.remove('on'); }, 1800); }
+
+  // ── 검증표 ──
+  fetch('data/verify.json').then(function (r) { return r.json(); }).then(function (v) {
+    var e = function (m) { return m < 1e-6 ? '0.000001 mm 미만' : (m * 1000).toFixed(m < 0.001 ? 4 : 2) + ' mm'; };
+    var groups = [['GRS80 2010~ (5185~5188)', ['5185', '5186', '5187', '5188']], ['GRS80 2002~2009 (5180~5184)', ['5180', '5181', '5182', '5183', '5184']], ['UTM-K (5179)', ['5179']], ['옛 Bessel (5173~5177)', ['5173', '5174', '5175', '5176', '5177']], ['UTM 51N·52N', ['32651', '32652']]];
+    var h = '<p style="margin:0 0 8px">이 페이지의 계산을 국제 표준 좌표 변환 라이브러리 <b>proj4</b>(' + v.proj4 + ')와 전국 ' + v.points + '개 지점에서 대조했습니다(' + v.made + '). 아래는 좌표계 묶음별 최대 차이입니다.</p>';
+    h += '<div class="tblwrap" style="max-height:none"><table class="vt"><thead><tr><th>좌표계</th><th>경위도 → TM</th><th>TM → 경위도</th><th>왕복</th></tr></thead><tbody>';
+    groups.forEach(function (g) {
+      var f = 0, i = 0, rt = 0; g[1].forEach(function (id) { var b = v.byId[id]; f = Math.max(f, b.fwd); i = Math.max(i, b.inv); rt = Math.max(rt, b.rt); });
+      h += '<tr><td class="t">' + g[0] + '</td><td class="m">' + e(f) + '</td><td class="m">' + e(i) + '</td><td class="m">' + e(rt) + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+    h += '<ul class="tight note"><li>UTM은 WGS84 타원체를 GRS80으로 취급해 0.1 mm 차이가 납니다(타원체 편평률 차이).</li><li>Bessel 왕복 6 mm는 높이를 0으로 두고 측지계를 오가며 생기는 차이입니다. 측지계 변환값 자체의 불확실성(수 m)에 비하면 무시할 수준입니다.</li>' +
+      '<li>시험 지점은 공개 지명의 대략 위치(서울, 백령도, 강릉, 대전, 계룡, 호미곶, 광주, 부산, 목포, 제주, 마라도, 울릉도, 독도)이며, 정밀 측량 기준점 성과와의 대조는 아닙니다.</li></ul>';
+    h += '<h3>중부원점(GRS80) 대조 예</h3><div class="tblwrap" style="max-height:none"><table class="vt"><thead><tr><th>지점</th><th>위도</th><th>경도</th><th>이 도구 X</th><th>proj4 X</th><th>이 도구 Y</th><th>proj4 Y</th></tr></thead><tbody>';
+    v.sample.forEach(function (s) { h += '<tr><td class="t">' + esc(s.name) + '</td><td class="m">' + s.lat + '</td><td class="m">' + s.lon + '</td><td class="m">' + fmtM(s.N) + '</td><td class="m">' + fmtM(s.pN) + '</td><td class="m">' + fmtM(s.E) + '</td><td class="m">' + fmtM(s.pE) + '</td></tr>'; });
+    h += '</tbody></table></div>';
+    var bs = v.shift.map(function (s) { return s.besselShift; }), as = v.shift.map(function (s) { return s.addShift; });
+    $('besShift').textContent = '약 ' + Math.min.apply(null, bs).toFixed(0) + '~' + Math.max.apply(null, bs).toFixed(0) + ' m';
+    $('addShift').textContent = '약 ' + (Math.min.apply(null, as) / 1000).toFixed(0) + ' km 남북';
+    $('verify').innerHTML = h;
+  }).catch(function () { $('verify').innerHTML = '<p class="note">검증표를 불러오지 못했습니다.</p>'; });
+
+  // ── 이벤트 ──
+  var tm;
+  function later() { clearTimeout(tm); tm = setTimeout(function () { loadPlaces().then(compute); }, 200); }
+  $('src').addEventListener('input', later);
+  ['inCrs', 'inOrder', 'outCrs', 'style', 'dec'].forEach(function (id) { $(id).addEventListener('change', later); });
+  $('site').addEventListener('input', later);
+  $('run').onclick = function () { loadPlaces().then(compute); };
+  $('clr').onclick = function () { $('src').value = ''; st.sel = 0; compute(); };
+  $('ex1').onclick = function () {
+    $('src').value = '번호\tX\tY\nBH-1\t408,479.17\t222,400.71\nBH-2\t408,538.17\t222,473.34\nBH-3\t408,600.52\t222,554.94\nBH-4\t418,658.42\t222,631.16\nBH-5\t408,721.85\t222,701.08';
+    $('inCrs').value = 'auto'; $('inOrder').value = 'auto'; st.sel = 0; later();
+  };
+  $('ex2').onclick = function () {
+    $('src').value = '측점\t위도\t경도\nNo.0\t36°16′26.47″N\t127°14′57.52″E\nNo.1\t36-16-28.38\t127-15-00.43\nNo.2\t북위 36도 16분 30.40초\t동경 127도 15분 03.71초';
+    $('inCrs').value = 'auto'; st.sel = 0; later();
+  };
+  loadPlaces();
+})();
