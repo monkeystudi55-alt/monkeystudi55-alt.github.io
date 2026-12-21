@@ -75,24 +75,40 @@
     var A = PL.A, sg = A.sgg[ne.e[0]], sd = A.sido[sg[0]];
     return { sido: sd, sgg: sg[1], emd: ne.e[1], d: ne.d, land: land, name: sd + ' ' + sg[1] + ' ' + ne.e[1] };
   }
-  // 과업 위치 입력과 맞는가: 시도·시군구 이름이 들어 있거나, 같은 이름 읍면동 대표점이 8 km 안이면 맞음(어느 한 낱말만 맞아도 됨)
+  // 과업 위치 입력과 맞는가.
+  // 시군구·읍면동 낱말이 있으면 그중 하나가 맞아야 하고(시도 이름만으로는 맞다고 보지 않음), 시도 낱말만 있으면 시도가 맞으면 됨.
+  // 읍면동은 같은 이름 대표점이 8 km 안에 있으면 맞음(가장 가까운 대표점이 이웃 동으로 나와도 놓치지 않게).
+  var SUF = /(특별자치시|특별자치도|특별시|광역시|시|군|구|읍|면|동|도|리|가)$/;
+  var SIDO_ABBR = { 충북: '충청북도', 충남: '충청남도', 경북: '경상북도', 경남: '경상남도', 전북: '전북특별자치도', 전남: '전남광주통합특별시', 강원: '강원특별자치도', 제주: '제주특별자치도', 세종: '세종특별자치시' };
+  function sidoOf(t) { // 낱말이 시도 이름이면 그 시도 정식 이름
+    var core = t.replace(SUF, '');
+    if (core.length < 2) return null;
+    if (SIDO_ABBR[core]) return SIDO_ABBR[core];
+    return PL.A.sido.filter(function (n) { return n.indexOf(core) === 0; })[0] || null;
+  }
+  function isSidoTok(t) { return !!sidoOf(t) && !/(시|군|구)$/.test(t.replace(/(특별자치시|특별시|광역시)$/, '')); }
   function siteMatch(place, site, lat, lon) {
     if (!site || !place || !place.name || !PL) return false;
-    var big = (place.sido + place.sgg).replace(/\s/g, '');
-    return site.split(/\s+/).filter(Boolean).some(function (t) {
-      var core = t.replace(/(특별자치시|특별자치도|특별시|광역시|시|군|구|읍|면|동|도|리)$/, '');
-      if (core.length < 2 && t.length < 2) return false;
-      if (core.length >= 2 && big.indexOf(core) >= 0) return true;
-      if (/(읍|면|동|가)$/.test(t) || core.length >= 2) {
+    var toks = site.split(/\s+/).filter(Boolean);
+    var local = toks.filter(function (t) { return !isSidoTok(t); });
+    var sido = place.sido.replace(/\s/g, ''), sgg = place.sgg.replace(/\s/g, '');
+    if (!local.length) return toks.some(function (t) { return sidoOf(t) === place.sido; });
+    return local.some(function (t) {
+      var core = t.replace(SUF, '');
+      if (t === sgg || sgg.split(/(?<=[시군구])/).indexOf(t) >= 0) return true;
+      if (core.length >= 2 && sgg.indexOf(core) >= 0) return true;
+      if (/(시|군|구)$/.test(t)) return false; // 시군구 낱말은 시군구 이름으로만 맞춘다(대전 성남동 같은 동 이름에 걸리지 않게)
+      if (core.length >= 1 && t.length >= 2) {
         return PL.A.emd.some(function (e) { return (e[1] === t || (core.length >= 2 && e[1].indexOf(core) === 0)) && C.dist(lat, lon, e[2], e[3]) < 8000; });
       }
       return false;
     });
   }
-  function beltOK(id, lon) {
+  function beltOK(id, lon, lat) {
     if (id === '5179') return lon > 124 && lon < 132.5;
     if (id === '32652') return lon > 125.5 && lon < 132.5;
     if (id === '32651') return lon > 120 && lon < 126.5;
+    if (id === '5182' || id === '5175') return lat < 34; // 제주원점은 제주도에만 쓴다
     return Math.abs(lon - C.BYID[id].lon0) <= 1.25;
   }
 
@@ -131,7 +147,7 @@
       try { g = C.toGeo(id, N, E); } catch (e) { continue; }
       n++;
       var p = placeAt(g.lat, g.lon, !!site || !first);
-      if (p) { land++; if (beltOK(id, g.lon)) belt++; if (site && siteMatch(p, site, g.lat, g.lon)) sm++; if (!first) first = { lat: g.lat, lon: g.lon, place: p }; }
+      if (p) { land++; if (beltOK(id, g.lon, g.lat)) belt++; if (site && siteMatch(p, site, g.lat, g.lon)) sm++; if (!first) first = { lat: g.lat, lon: g.lon, place: p }; }
     }
     return { id: id, swap: swap, n: n, land: land, belt: belt, site: sm, score: land * 2 + belt + sm * 3, first: first };
   }
@@ -192,8 +208,20 @@
       if (FAM[best.id] === 2) res.notes.push({ lv: 'warn', t: 'X 가산값 500,000 체계입니다. 2002년 이전 옛 Bessel 좌표도 숫자 범위가 같아 숫자만으로는 구별되지 않습니다. 옛 Bessel 좌표라면 실제 위치가 약 310~320 m 어긋나니, 성과의 측지계(세계/Bessel)를 확인하세요.' });
       if (FAM[best.id] === 3) res.notes.push({ lv: 'warn', t: '옛 Bessel 좌표는 7변수 변환을 거치므로 지역에 따라 수 m 오차가 있을 수 있습니다.' });
       if (site && best.site === 0 && best.n) res.notes.push({ lv: 'bad', t: '과업 위치 "' + site + '"와 맞는 점이 없습니다. 좌표계나 과업 위치 입력을 확인하세요.' });
-      var famAlt = res.alts.filter(function (h) { return FAM[h.id] !== FAM[best.id] && C.dist(h.first.lat, h.first.lon, best.first ? best.first.lat : 0, best.first ? best.first.lon : 0) > 5000; })[0];
-      if (inCrs !== 'auto' && bestAll && (bestAll.id !== best.id || bestAll.swap !== best.swap) && bestAll.land === bestAll.n && bestAll.score >= best.score && bestAll.first) {
+      // 같은 숫자가 서로 다른 곳(5 km 넘게 떨어진 곳)의 육지로 읽히면, 과업 위치로 가려지지 않는 한 사용자에게 묻는다
+      var cands = [best].concat(res.alts).filter(function (h) { return h.first && h.n && h.land === h.n && h.belt === h.n; });
+      var clusters = [];
+      cands.forEach(function (h) {
+        var k = clusters.filter(function (c) { return C.dist(c.h.first.lat, c.h.first.lon, h.first.lat, h.first.lon) < 5000; })[0];
+        if (k) k.more.push(h); else clusters.push({ h: h, more: [] });
+      });
+      var resolved = site && best.site > 0;
+      if (clusters.length > 1 && !resolved) {
+        res.choose = clusters.slice(0, 5);
+        res.notes.unshift({ lv: 'bad', t: '확인 필요: 이 숫자는 좌표계에 따라 ' + res.choose.length + '곳 모두 육지로 읽힙니다. 아래에서 과업이 있는 곳을 누르면 그 좌표계로 확정하고, 다음에도 기억합니다.' });
+      }
+      var famAlt = res.choose ? null : res.alts.filter(function (h) { return FAM[h.id] !== FAM[best.id] && C.dist(h.first.lat, h.first.lon, best.first ? best.first.lat : 0, best.first ? best.first.lon : 0) > 5000; })[0];
+      if (!res.choose && inCrs !== 'auto' && bestAll && (bestAll.id !== best.id || bestAll.swap !== best.swap) && bestAll.land === bestAll.n && bestAll.score >= best.score && bestAll.first) {
         res.notes.push({ lv: 'info', t: '자동 판별이었다면 ' + hypLabel(bestAll) + '(으)로 읽었을 것입니다(첫 점 ' + bestAll.first.place.name + ' 부근). 고른 좌표계가 맞는지 확인하세요.', fix: bestAll });
       } else if (famAlt && !site) res.notes.push({ lv: 'info', t: '같은 숫자를 ' + hypLabel(famAlt) + '(으)로 읽어도 육지(' + famAlt.first.place.name + ' 부근)입니다. 과업 위치를 넣으면 어느 쪽인지 자동으로 가립니다.' });
     }
@@ -250,7 +278,23 @@
     res.notes.forEach(function (n, k) {
       h += '<div class="warn' + (n.lv === 'bad' ? ' bad' : '') + '">' + (n.lv === 'info' ? 'ℹ ' : '⚠ ') + esc(n.t) + (n.fix ? '<button class="btn" data-fix="' + k + '">이 해석으로 바꾸기</button>' : '') + '</div>';
     });
+    if (res.choose) {
+      h += '<div class="choose">' + res.choose.map(function (c, k) {
+        var p = c.h.first.place, lab = p.sido + ' ' + p.sgg;
+        return '<button class="btn' + (k === 0 ? ' fill' : '') + '" data-ch="' + k + '"><b>' + esc(lab) + '</b><span>' + esc(C.BYID[c.h.id].label) + (c.h.swap ? ' · Y,X 순서' : '') + (c.more.length ? ' 외 ' + c.more.length + '가지' : '') + '</span></button>';
+      }).join('') + '</div><p class="note" style="margin:4px 0 0">채워진 단추가 지금 표에 쓴 해석입니다. 과업 위치 칸에 시군구 이름을 직접 적어도 됩니다.</p>';
+    }
     $('sum').innerHTML = h + '</div>';
+    $('sum').querySelectorAll('button[data-ch]').forEach(function (b) {
+      b.onclick = function () {
+        var c = res.choose[+b.dataset.ch], p = c.h.first.place, sgg = p.sgg.split(' ')[0];
+        var v = (/^(중구|동구|서구|남구|북구)$/.test(sgg) ? p.sido.slice(0, 2) + ' ' : '') + sgg;
+        $('site').value = v; saveSite(v);
+        $('inCrs').value = c.h.id; $('inOrder').value = c.h.swap ? 'EN' : 'NE';
+        compute();
+        toast('과업 위치를 "' + v + '"(으)로 정했습니다. 다음에 열어도 기억합니다.');
+      };
+    });
     $('sum').querySelectorAll('button[data-fix]').forEach(function (b) {
       b.onclick = function () { var f = res.notes[+b.dataset.fix].fix; $('inCrs').value = f.id; $('inOrder').value = f.swap ? 'EN' : 'NE'; compute(); };
     });
@@ -278,7 +322,8 @@
     ];
     var h = '<div class="note">' + (r.name ? esc(r.name) + ' · ' : '') + (st.sel + 1) + '번째 점</div>';
     h += '<div class="place">' + (r.place ? esc(r.place.name) + ' <small>부근 (읍면동 대표점에서 ' + fmtKm(r.place.d) + ')</small>' : '<span class="ng">바다 또는 국외</span>') + '</div>';
-    h += r.flags.length ? '<div class="warn bad">⚠ ' + esc(r.flags.join(', ')) + '</div>' : '<div class="ok" style="font-size:13.5px">✓ 육지, 다른 점들과 같은 곳에 있음' + (res.site ? ', 과업 위치와 맞음' : '') + '</div>';
+    if (res.choose) h += '<div class="warn bad">⚠ 좌표계에 따라 다른 지역으로도 읽힙니다. 왼쪽 단추에서 과업 지역을 고르세요.</div>';
+    else h += r.flags.length ? '<div class="warn bad">⚠ ' + esc(r.flags.join(', ')) + '</div>' : '<div class="ok" style="font-size:13.5px">✓ 육지, 다른 점들과 같은 곳에 있음' + (res.site ? ', 과업 위치와 맞음' : '') + '</div>';
     h += '<dl class="kv" style="margin-top:10px">' + items.map(function (it, k) { return '<dt>' + it[0] + '</dt><dd>' + esc(it[1]) + '</dd><button class="btn" data-cp="' + k + '">복사</button>'; }).join('') + '</dl>';
     h += '<p class="note">X·Y는 ' + esc(oc.label) + ' (EPSG:' + oc.id + ') 기준입니다. 위 "TM 좌표계"에서 바꿀 수 있습니다.</p>';
     if (res.mode === 'tm' && res.alts.length) {
@@ -345,9 +390,11 @@
   // ── 이벤트 ──
   var tm;
   function later() { clearTimeout(tm); tm = setTimeout(function () { loadPlaces().then(compute); }, 200); }
-  $('src').addEventListener('input', later);
+  $('src').addEventListener('input', function (e) { if (e.inputType === 'insertFromPaste') { $('inCrs').value = 'auto'; $('inOrder').value = 'auto'; } later(); });
   ['inCrs', 'inOrder', 'outCrs', 'style', 'dec'].forEach(function (id) { $(id).addEventListener('change', later); });
-  $('site').addEventListener('input', later);
+  function saveSite(v) { try { if (v) localStorage.setItem('coord.site', v); else localStorage.removeItem('coord.site'); } catch (e) {} }
+  try { var sv = localStorage.getItem('coord.site'); if (sv) $('site').value = sv; } catch (e) {}
+  $('site').addEventListener('input', function () { saveSite($('site').value.trim()); later(); });
   $('run').onclick = function () { loadPlaces().then(compute); };
   $('clr').onclick = function () { $('src').value = ''; st.sel = 0; compute(); };
   $('ex1').onclick = function () {

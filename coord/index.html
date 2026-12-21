@@ -51,6 +51,7 @@ textarea{width:100%;min-height:170px;padding:10px;border:1.5px solid var(--hard)
 .warn{background:var(--hl);border:1px solid var(--hard);border-radius:8px;padding:8px 10px;font-size:13.5px;margin:8px 0}
 .warn.bad{border-color:var(--red);border-width:2px}
 .warn button{margin-left:6px}
+.choose{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}.choose .btn{display:flex;flex-direction:column;align-items:flex-start;border-radius:10px;padding:8px 14px;text-align:left}.choose .btn b{font-size:15px}.choose .btn span{font:500 12px var(--sans);opacity:.8}
 @media (prefers-color-scheme:dark){.warn{background:#f5ff80;color:#000;border-color:#000}.warn .btn{color:#000;border-color:#000}.warn.bad{border-color:#d40000}}
 .tblwrap{overflow:auto;max-height:520px;margin-top:12px;border:1px solid var(--hard);border-radius:8px}
 table{border-collapse:collapse;width:100%;font-size:13px}
@@ -102,7 +103,7 @@ footer li{margin:3px 0}
     <div><label class="f" for="inCrs">좌표계</label><select id="inCrs"></select></div>
     <div><label class="f" for="inOrder">두 값의 순서 (평면 좌표)</label>
       <select id="inOrder"><option value="auto">자동 판별</option><option value="NE">X(북), Y(동) — 측량 성과 관례</option><option value="EN">Y(동), X(북) — CAD 순서</option></select></div>
-    <div><label class="f" for="site">과업 위치 (선택, 검사가 더 정확해짐)</label><input id="site" type="text" placeholder="예: 계룡시 두마면" autocomplete="off"></div>
+    <div><label class="f" for="site">과업 위치 (시군구, 한 번 정하면 기억함)</label><input id="site" type="text" placeholder="예: 계룡시 두마면" autocomplete="off"></div>
   </div>
   <h3>내보낼 형식</h3>
   <div class="opts2">
