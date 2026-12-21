@@ -205,7 +205,7 @@
   }
 
   // ── 도분초 쓰기 ──
-  // style: 'sym' 37°33′59.12″N | 'ascii' 37°33'59.12"N | 'hyphen' 37-33-59.12 | 'kor' 37도 33분 59.12초 | 'dm' 37°33.9853′
+  // style: 'gov' 126° 59′ 7.19″ (신고서) | 'sym' 37°33′59.12″N | 'ascii' 37°33'59.12"N | 'hyphen' 37-33-59.12 | 'kor' 37도 33분 59.12초 | 'dm' 37°33.9853′
   function fmtDMS(deg, axis, o) {
     o = o || {};
     var dec = o.dec == null ? 2 : o.dec, style = o.style || 'sym', hemiOn = o.hemi !== false;
@@ -223,6 +223,7 @@
     var m = Math.floor(rem / 60 + 1e-12), s = rem - m * 60;
     if (s < 0) s = 0;
     var ss = pad(s.toFixed(dec), 2), ms = pad(String(m), 2);
+    if (style === 'gov') return (neg ? '-' : '') + d + '° ' + m + '′ ' + s.toFixed(dec) + '″'; // 굴착행위 신고서 표기: 126° 59′ 7.19″
     if (style === 'hyphen') return (neg ? '-' : '') + d + '-' + ms + '-' + ss;
     if (style === 'kor') return (hemiOn ? hk + ' ' : '') + d + '도 ' + ms + '분 ' + ss + '초';
     if (style === 'ascii') return d + '°' + ms + "'" + ss + '"' + (hemiOn ? h : '');

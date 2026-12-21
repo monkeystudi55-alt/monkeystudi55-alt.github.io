@@ -46,6 +46,27 @@ textarea{width:100%;min-height:170px;padding:10px;border:1.5px solid var(--hard)
 .btn:disabled{opacity:.4;cursor:default}
 .seg{display:inline-flex;border:1.5px solid var(--hard);border-radius:999px;overflow:hidden;margin-bottom:10px}.seg button{border:0;background:transparent;color:var(--ink);padding:7px 14px;font:600 13.5px var(--sans);cursor:pointer}.seg button.on{background:var(--ink);color:var(--bg)}
 .pt{display:grid;grid-template-columns:.8fr 1.2fr 1.2fr auto;gap:8px;align-items:end}.pt input{font:15px var(--mono)}@media(max-width:640px){.pt{grid-template-columns:minmax(0,1fr)}}
+.use{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.use button{border:1.5px solid var(--hard);background:transparent;color:var(--ink);border-radius:10px;padding:10px 12px;text-align:left;cursor:pointer;font:14px var(--sans)}
+.use button b{display:block;font-size:15.5px}.use button span{font-size:12.5px;color:var(--sub)}
+.use button.on{background:var(--ink);color:var(--bg)}.use button.on span{color:var(--bg);opacity:.8}
+@media(max-width:640px){.use{grid-template-columns:minmax(0,1fr)}}
+.steps3{font-size:13.5px;border-left:3px solid var(--orange);padding:4px 10px;margin:0 0 10px;color:var(--lead)}
+.steps3 code,.out code{font-family:var(--mono);font-size:12.5px}
+.fig{margin-top:10px}.fig svg{display:block;width:100%;height:auto;max-height:190px}
+.ends{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:-4px}
+@media(max-width:640px){.ends{grid-template-columns:minmax(0,1fr)}}
+.end{border:1.5px solid var(--hard);border-radius:10px;padding:10px 12px}
+.end>b{color:var(--orange);font-size:15px}
+.end input{font:15px var(--mono)}
+.out{margin-top:8px;font-size:13.5px;min-height:20px}
+.out .pl{font-weight:700}.out .d{font:14.5px var(--mono);display:flex;justify-content:space-between;gap:6px;align-items:center;margin-top:3px}
+.out .d button{padding:2px 9px;font-size:12px}
+.dist{margin-top:10px;font-size:14px}
+table.lst td input{width:100%;min-width:60px;padding:4px 6px;font:13px var(--sans);border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}
+td.two{white-space:pre-line;text-align:left;font-family:var(--mono)}
+button.x{border:0;background:transparent;color:var(--sub);cursor:pointer;font-size:16px}
+.grid.solo{grid-template-columns:minmax(0,1fr)}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .note{font-size:12.5px;color:var(--sub)}
 .sum{border:1px solid var(--hard);border-radius:10px;padding:10px 12px;margin:12px 0 0;font-size:14px}
@@ -55,6 +76,7 @@ textarea{width:100%;min-height:170px;padding:10px;border:1.5px solid var(--hard)
 .warn button{margin-left:6px}
 .choose{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}.choose .btn{display:flex;flex-direction:column;align-items:flex-start;border-radius:10px;padding:8px 14px;text-align:left}.choose .btn b{font-size:15px}.choose .btn span{font:500 12px var(--sans);opacity:.8}
 @media (prefers-color-scheme:dark){.warn{background:#f5ff80;color:#000;border-color:#000}.warn .btn{color:#000;border-color:#000}.warn.bad{border-color:#d40000}}
+[hidden]{display:none!important}
 .tblwrap{overflow:auto;max-height:520px;margin-top:12px;border:1px solid var(--hard);border-radius:8px}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:right;white-space:nowrap}
@@ -91,7 +113,62 @@ footer li{margin:3px 0}
 <main>
 <div class="grid">
 <section class="card">
-  <h2>1. 좌표 넣기</h2>
+  <h2>1. 무엇을 조회하나요?</h2>
+  <div class="use" id="useSeg">
+    <button data-u="slope" class="on"><b>비탈면 시점·종점</b><span>급경사지·깎기·쌓기 비탈면</span></button>
+    <button data-u="bore"><b>시추공 위치</b><span>굴착행위 신고서 좌표</span></button>
+    <button data-u="free"><b>자유 변환</b><span>한 점씩 · 엑셀 표</span></button>
+  </div>
+
+  <div id="slopePane">
+    <div class="steps3">CAD에서 <b>ID</b> 명령으로 점을 찍고 나온 줄(<code>X = … Y = … Z = …</code>)을 X칸에 통째로 붙여 넣어도 됩니다. 측량 성과표의 X(북)·Y(동)를 그대로 옮겨 적어도 됩니다.</div>
+    <label class="f" for="sName">비탈면 이름</label>
+    <input id="sName" type="text" placeholder="예: 깎기 3 (STA.10+250~10+480)" autocomplete="off">
+    <div class="fig">
+      <svg viewBox="0 0 640 170" role="img" aria-label="비탈면 정면도: 왼쪽 아래 종점부, 오른쪽 아래 시점부">
+        <path d="M60 150 L60 70 C60 18 200 10 320 10 C440 10 580 18 580 70 L580 150 Z" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.6"/>
+        <text x="320" y="88" text-anchor="middle" font-size="17" fill="var(--sub)">비탈면</text>
+        <text x="320" y="166" text-anchor="middle" font-size="13" fill="var(--sub)">하부 (도로 쪽)</text>
+        <circle cx="60" cy="150" r="8" fill="var(--orange)"/><circle cx="580" cy="150" r="8" fill="var(--orange)"/>
+        <text x="74" y="140" font-size="15" font-weight="700" fill="var(--ink)">종점부</text>
+        <text x="566" y="140" text-anchor="end" font-size="15" font-weight="700" fill="var(--ink)">시점부</text>
+      </svg>
+      <div class="ends">
+        <div class="end" id="boxE"><b>종점부</b>
+          <label class="f" for="eX">X (북쪽 값)</label><input id="eX" type="text" inputmode="decimal" placeholder="예: 408600.52" autocomplete="off">
+          <label class="f" for="eY">Y (동쪽 값)</label><input id="eY" type="text" inputmode="decimal" placeholder="예: 222554.94" autocomplete="off">
+          <div class="out" id="oE"></div>
+        </div>
+        <div class="end" id="boxS"><b>시점부</b>
+          <label class="f" for="sX">X (북쪽 값)</label><input id="sX" type="text" inputmode="decimal" placeholder="예: 408479.17" autocomplete="off">
+          <label class="f" for="sY">Y (동쪽 값)</label><input id="sY" type="text" inputmode="decimal" placeholder="예: 222400.71" autocomplete="off">
+          <div class="out" id="oS"></div>
+        </div>
+      </div>
+      <div id="sDist" class="dist"></div>
+    </div>
+    <div class="bar"><button class="btn fill" id="sAdd">비탈면 목록에 추가</button><button class="btn" id="sEx">예시 넣기</button><span class="note">여러 비탈면을 넣으면 아래에 보고서 표로 모입니다.</span></div>
+    <div id="sList"></div>
+  </div>
+
+  <div id="borePane" hidden>
+    <div class="steps3">공마다 X(북)·Y(동)를 넣습니다. 엑셀에서 <code>공번 X Y</code> 여러 줄을 복사해 X칸에 붙여 넣으면 한꺼번에 들어갑니다. 결과 표는 굴착행위 신고서 모양(경도 먼저, 다음 줄 위도)으로 복사됩니다.</div>
+    <div class="opts">
+      <div><label class="f" for="bDepth">굴착 깊이 (모든 공)</label><input id="bDepth" type="text" value="30m"></div>
+      <div><label class="f" for="bDia">굴착 지름</label><input id="bDia" type="text" value="76mm"></div>
+      <div><label class="f" for="bPur">굴착 목적</label><input id="bPur" type="text" value="지반조사"></div>
+    </div>
+    <div class="pt" style="margin-top:6px">
+      <div><label class="f" for="bName">공번</label><input id="bName" type="text" placeholder="예: BH-1" autocomplete="off"></div>
+      <div><label class="f" for="bX">X (북쪽 값)</label><input id="bX" type="text" inputmode="decimal" placeholder="예: 408479.17" autocomplete="off"></div>
+      <div><label class="f" for="bY">Y (동쪽 값)</label><input id="bY" type="text" inputmode="decimal" placeholder="예: 222400.71" autocomplete="off"></div>
+      <button class="btn fill" id="bAdd">공 추가</button>
+    </div>
+    <div class="bar"><button class="btn" id="bEx">예시 넣기</button><button class="btn" id="bClr">모두 지우기</button></div>
+    <div id="bList"></div>
+  </div>
+
+  <div id="freePane" hidden>
   <div class="seg" id="modeSeg"><button data-m="one" class="on">한 점씩 입력</button><button data-m="many">엑셀 표 붙여넣기</button></div>
   <div id="onePane">
     <div class="pt">
@@ -111,6 +188,8 @@ footer li{margin:3px 0}
     <button class="btn" id="clr">목록 지우기</button>
     <button class="btn" id="run" hidden>변환·검사</button>
   </div>
+  </div>
+  <details class="help" id="adv"><summary>좌표계·과업 위치·표기 설정 (보통은 그대로 두면 됩니다)</summary>
   <h3>입력 좌표</h3>
   <div class="opts">
     <div><label class="f" for="inCrs">좌표계</label><select id="inCrs"></select></div>
@@ -122,10 +201,11 @@ footer li{margin:3px 0}
   <h3>내보낼 형식</h3>
   <div class="opts2">
     <div><label class="f" for="style">도분초 표기</label>
-      <select id="style"><option value="sym">37°33′59.12″N</option><option value="ascii">37°33'59.12"N (키보드 기호)</option><option value="kor">북위 37도 33분 59.12초</option><option value="hyphen">37-33-59.12</option><option value="dm">37°33.9853′N (도·분)</option></select></div>
+      <select id="style"><option value="sym">37°33′59.12″N</option><option value="gov">37° 33′ 59.12″ (신고서)</option><option value="ascii">37°33'59.12"N (키보드 기호)</option><option value="kor">북위 37도 33분 59.12초</option><option value="hyphen">37-33-59.12</option><option value="dm">37°33.9853′N (도·분)</option></select></div>
     <div><label class="f" for="outCrs">TM 좌표계 (X·Y 열)</label><select id="outCrs"></select></div>
     <div><label class="f" for="dec">초 소수 자리</label><select id="dec"><option>0</option><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
   </div>
+  </details>
   <div id="sum"></div>
   <div class="tblwrap" id="tblwrap" hidden><table id="tbl"></table></div>
   <div class="bar" id="outbar" hidden>

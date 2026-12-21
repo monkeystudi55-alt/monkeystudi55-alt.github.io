@@ -259,7 +259,7 @@
     // 위치 이름·튀는 점
     var ok = R.rows.filter(function (r) { return isFinite(r.lat); });
     ok.forEach(function (r) { r.place = placeAt(r.lat, r.lon, true); r.flags = []; if (!r.place) r.flags.push('바다·국외'); else if (site && !siteMatch(r.place, site, r.lat, r.lon)) r.flags.push('과업 위치와 다름'); });
-    if (ok.length >= 3) {
+    if (ok.length >= 3 && use !== 'slope') {
       var med = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); return a[a.length >> 1]; };
       var mla = med(ok.map(function (r) { return r.lat; })), mlo = med(ok.map(function (r) { return r.lon; }));
       ok.forEach(function (r) { r.dmed = C.dist(r.lat, r.lon, mla, mlo); });
@@ -298,8 +298,8 @@
   }
   function render() {
     var res = st.res;
-    $('tblwrap').hidden = $('outbar').hidden = !res;
-    if (!res) { $('sum').innerHTML = ''; $('det').innerHTML = '<p class="note">왼쪽에 좌표를 넣으면 여기 상세가 나옵니다.</p>'; return; }
+    $('tblwrap').hidden = $('outbar').hidden = !res || use !== 'free';
+    if (!res) { renderUse(); $('sum').innerHTML = ''; $('det').innerHTML = '<p class="note">왼쪽에 좌표를 넣으면 여기 상세가 나옵니다.</p>'; return; }
     var oc = C.BYID[res.outCrs];
     var h = '<div class="sum">';
     if (res.mode === 'geo') h += '입력: <b>위경도</b>';
@@ -339,6 +339,7 @@
     $('tbl').querySelectorAll('tbody tr').forEach(function (tr) { tr.onclick = function () { st.sel = +tr.dataset.i; render(); }; });
     $('tbl').querySelector('thead tr').children[6].title = $('tbl').querySelector('thead tr').children[7].title = oc.label;
     renderDetail();
+    renderUse();
   }
   function renderDetail() {
     var res = st.res, r = res.rows[st.sel];
@@ -427,7 +428,7 @@
     return ($('pname').value.trim() || '점' + (listCount() + 1)) + '\t' + x + '\t' + y;
   }
   function listCount() { return $('src').value.split('\n').filter(function (l) { return /\d/.test(l); }).length; }
-  function srcText() {
+  function freeText() {
     var t = $('src').value.replace(/\s+$/, '');
     if (mode !== 'one') return t;
     var r = curRow();
@@ -459,6 +460,228 @@
     var parts = t.trim().split(/\t|\s*,\s+|\s{2,}/);
     if (parts.length === 2) { e.preventDefault(); $('px').value = parts[0]; $('py').value = parts[1]; st.sel = listCount(); later(); }
   });
+
+
+  // ── 용도별 화면 (비탈면 시점·종점 / 시추공 / 자유 변환) ──
+  var use = 'slope', MAP = [];
+  function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v || d; } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  var SL = load('coord.slopes', []), BO = load('coord.bores', []);
+  function ln(name, x, y) { return String(name).replace(/[\t\n,;]/g, ' ') + '\t' + String(x).trim() + '\t' + String(y).trim(); }
+  function srcText() {
+    MAP = [];
+    var L = [];
+    if (use === 'slope') {
+      SL.forEach(function (sl, i) {
+        ['s', 'e'].forEach(function (w) { var p = sl[w]; if (p && p[0] && p[1]) { L.push(ln(sl.name + (w === 's' ? ' 시점' : ' 종점'), p[0], p[1])); MAP.push({ k: w, i: i }); } });
+      });
+      var nm = $('sName').value.trim() || '비탈면 ' + (SL.length + 1);
+      [['s', 'sX', 'sY'], ['e', 'eX', 'eY']].forEach(function (q) {
+        var x = $(q[1]).value.trim(), y = $(q[2]).value.trim();
+        if (x && y) { L.push(ln(nm + (q[0] === 's' ? ' 시점' : ' 종점'), x, y)); MAP.push({ k: q[0], i: -1 }); }
+      });
+      return L.join('\n');
+    }
+    if (use === 'bore') {
+      BO.forEach(function (b, i) { if (b.x && b.y) { L.push(ln(b.name || '공' + (i + 1), b.x, b.y)); MAP.push({ k: 'b', i: i }); } });
+      var x = $('bX').value.trim(), y = $('bY').value.trim();
+      if (x && y) { L.push(ln($('bName').value.trim() || 'BH-' + (BO.length + 1), x, y)); MAP.push({ k: 'b', i: -1 }); }
+      return L.join('\n');
+    }
+    return freeText();
+  }
+  function rowFor(k, i) {
+    if (!st.res) return null;
+    for (var j = 0; j < MAP.length; j++) if (MAP[j].k === k && MAP[j].i === i) return st.res.rows[j];
+    return null;
+  }
+  function dmsPair(r) { var o = fmtOpts(); return { la: C.fmtDMS(r.lat, 'lat', o), lo: C.fmtDMS(r.lon, 'lon', o) }; }
+  function outHtml(r) {
+    if (!r) return '<span class="note">X·Y를 넣으면 여기 위치와 도분초가 나옵니다.</span>';
+    if (!isFinite(r.lat)) return '<span class="ng">' + esc(r.err || '좌표로 읽을 수 없음') + '</span>';
+    var d = dmsPair(r);
+    return '<div class="pl">' + (r.place ? esc(r.place.name) : '<span class="ng">바다 또는 국외</span>') + '</div>' +
+      '<div class="d"><span>위도 ' + esc(d.la) + '</span><button class="btn" data-c="' + esc(d.la) + '">복사</button></div>' +
+      '<div class="d"><span>경도 ' + esc(d.lo) + '</span><button class="btn" data-c="' + esc(d.lo) + '">복사</button></div>' +
+      (r.fix ? '<div class="note">ℹ ' + esc(r.fix) + '</div>' : '') +
+      (st.res && st.res.choose && !r.isGeo ? '<div class="ng">⚠ 좌표계에 따라 다른 지역으로도 읽힙니다. 아래 \'확인 필요\'에서 과업 지역을 한 번 고르세요.</div>' : '') +
+      (r.flags && r.flags.length ? '<div class="ng">⚠ ' + esc(r.flags.join(', ')) + '</div>' : '');
+  }
+  function distHtml(a, b) {
+    if (!a || !b || !isFinite(a.lat) || !isFinite(b.lat)) return '';
+    var d = C.dist(a.lat, a.lon, b.lat, b.lon);
+    if (d > 2000) return '<div class="warn bad">⚠ 시점부와 종점부가 ' + fmtKm(d) + ' 떨어져 있습니다. 비탈면 연장으로는 너무 깁니다. 한쪽 좌표의 오타, X·Y 칸, 원점을 확인하세요.</div>';
+    return '시점부~종점부 직선거리 <b class="mono">' + d.toFixed(0) + ' m</b> <span class="ok">✓</span>';
+  }
+  function slopeRows() {
+    return SL.map(function (sl, i) { return { sl: sl, i: i, s: rowFor('s', i), e: rowFor('e', i) }; });
+  }
+  function okR(r) { return r && isFinite(r.lat); }
+  function renderUse() {
+    if (use === 'slope') {
+      var rS = rowFor('s', -1), rE = rowFor('e', -1);
+      $('oS').innerHTML = outHtml(rS); $('oE').innerHTML = outHtml(rE); $('sDist').innerHTML = distHtml(rS, rE);
+      var R = slopeRows();
+      if (!R.length) { $('sList').innerHTML = ''; return; }
+      var h = '<h3>비탈면 목록 (보고서 표)</h3><div class="tblwrap" style="max-height:none"><table class="lst"><thead><tr><th>비탈면</th><th>위치</th><th>시점부 위도</th><th>시점부 경도</th><th>종점부 위도</th><th>종점부 경도</th><th>직선거리</th><th>검사</th><th></th></tr></thead><tbody>';
+      R.forEach(function (o) {
+        var s = okR(o.s) ? dmsPair(o.s) : null, e = okR(o.e) ? dmsPair(o.e) : null;
+        var d = s && e ? C.dist(o.s.lat, o.s.lon, o.e.lat, o.e.lon) : null;
+        var pl = okR(o.s) && o.s.place ? o.s.place.name : okR(o.e) && o.e.place ? o.e.place.name : '—';
+        var fl = [].concat(o.s && o.s.flags || [], o.e && o.e.flags || []);
+        if (d != null && d > 2000) fl.push('시점~종점 ' + fmtKm(d));
+        h += '<tr><td class="t">' + esc(o.sl.name) + '</td><td class="t">' + esc(pl) + '</td><td class="m">' + (s ? s.la : '—') + '</td><td class="m">' + (s ? s.lo : '—') + '</td><td class="m">' + (e ? e.la : '—') + '</td><td class="m">' + (e ? e.lo : '—') + '</td><td class="m">' + (d != null ? d.toFixed(0) + ' m' : '—') + '</td><td class="t ' + (fl.length ? 'ng' : 'ok') + '">' + (fl.length ? '⚠ ' + esc(fl.join(', ')) : '✓') + '</td><td><button class="x" data-del-s="' + o.i + '" title="지우기">×</button></td></tr>';
+      });
+      h += '</tbody></table></div><div class="bar"><button class="btn fill" id="sCp">표 복사 (한글·엑셀)</button><button class="btn" id="sCpTxt">보고서 문장 복사</button><label class="note"><input type="checkbox" id="sTm"' + (st.sTm ? ' checked' : '') + '> TM 좌표 열도 넣기</label><button class="btn" id="sClr">목록 지우기</button></div>';
+      $('sList').innerHTML = h;
+      $('sCp').onclick = function () { copyTable(slopeTable()); };
+      $('sCpTxt').onclick = function () { copy(slopeText(), '보고서 문장을 복사했습니다.'); };
+      $('sTm').onchange = function () { st.sTm = this.checked; };
+      $('sClr').onclick = function () { SL = []; save('coord.slopes', SL); later(); };
+    } else if (use === 'bore') {
+      var cur = rowFor('b', -1);
+      var list = BO.map(function (b, i) { return { b: b, i: i, r: rowFor('b', i) }; });
+      if (cur) list.push({ b: { name: $('bName').value.trim() || 'BH-' + (BO.length + 1) }, i: -1, r: cur });
+      if (!list.length) { $('bList').innerHTML = ''; return; }
+      var com = bCommon();
+      var h2 = '<h3>신고서 표</h3><div class="tblwrap" style="max-height:none"><table class="lst"><thead><tr><th>순번</th><th>공번</th><th>위치(주소)</th><th>위치/좌표(경도, 위도)</th><th>굴착 깊이</th><th>굴착 지름</th><th>굴착 목적</th><th>검사</th><th></th></tr></thead><tbody>';
+      list.forEach(function (o, k) {
+        var r = o.r, ok = okR(r), p = ok ? bPair(r) : null;
+        h2 += '<tr' + (o.i < 0 ? ' style="opacity:.6" title="아직 추가하지 않은 공"' : '') + '><td>' + (k + 1) + '</td><td class="t">' + esc(o.b.name) + '</td><td class="t">' + (ok && r.place ? esc(r.place.name) : '—') + '</td><td class="two">' + (p ? esc(p.lo + '\n' + p.la) : '<span class="ng">' + esc(r && r.err || '읽을 수 없음') + '</span>') + '</td>' +
+          ['depth', 'dia', 'pur'].map(function (f) { return o.i < 0 ? '<td class="t">' + esc(com[f]) + '</td>' : '<td><input data-bf="' + f + '" data-bi="' + o.i + '" value="' + esc(o.b[f] != null ? o.b[f] : com[f]) + '"></td>'; }).join('') +
+          '<td class="t ' + (r && r.flags && r.flags.length ? 'ng' : 'ok') + '">' + (r && r.flags && r.flags.length ? '⚠ ' + esc(r.flags.join(', ')) : ok ? '✓' : '') + (r && r.fix ? ' <span class="note">(' + esc(r.fix) + ')</span>' : '') + '</td><td>' + (o.i >= 0 ? '<button class="x" data-del-b="' + o.i + '" title="지우기">×</button>' : '') + '</td></tr>';
+      });
+      h2 += '</tbody></table></div><div class="bar"><button class="btn fill" id="bCp">신고서 표 복사</button><button class="btn" id="bCpTm">TM 좌표 포함 표 복사</button><span class="note">위치(주소)는 읍면동까지입니다. 지번은 직접 넣으세요.</span></div>';
+      $('bList').innerHTML = h2;
+      $('bList').querySelectorAll('input[data-bf]').forEach(function (inp) {
+        inp.onchange = function () { BO[+inp.dataset.bi][inp.dataset.bf] = inp.value; save('coord.bores', BO); };
+      });
+      $('bCp').onclick = function () { copyTable(boreTable(false)); };
+      $('bCpTm').onclick = function () { copyTable(boreTable(true)); };
+    }
+  }
+  function bCommon() { return { depth: $('bDepth').value, dia: $('bDia').value, pur: $('bPur').value }; }
+  function bPair(r) { var o = { style: 'gov', dec: +$('dec').value }; if ($('style').value !== 'sym') o.style = $('style').value; return { la: C.fmtDMS(r.lat, 'lat', o), lo: C.fmtDMS(r.lon, 'lon', o) }; }
+  // 표: { head:[...], rows:[[...]] } — 칸 안 줄바꿈은 \n
+  function slopeTable() {
+    var tm = st.sTm, oc = st.res ? C.BYID[st.res.outCrs] : null;
+    var head = ['비탈면', '위치', '시점부 위도', '시점부 경도', '종점부 위도', '종점부 경도', '직선거리(m)'];
+    if (tm) head = head.concat(['시점부 X', '시점부 Y', '종점부 X', '종점부 Y']);
+    var rows = slopeRows().map(function (o) {
+      var s = okR(o.s) ? dmsPair(o.s) : null, e = okR(o.e) ? dmsPair(o.e) : null;
+      var pl = okR(o.s) && o.s.place ? o.s.place.name : okR(o.e) && o.e.place ? o.e.place.name : '';
+      var row = [o.sl.name, pl, s ? s.la : '', s ? s.lo : '', e ? e.la : '', e ? e.lo : '', s && e ? C.dist(o.s.lat, o.s.lon, o.e.lat, o.e.lon).toFixed(0) : ''];
+      if (tm) row = row.concat([okR(o.s) ? o.s.oN.toFixed(3) : '', okR(o.s) ? o.s.oE.toFixed(3) : '', okR(o.e) ? o.e.oN.toFixed(3) : '', okR(o.e) ? o.e.oE.toFixed(3) : '']);
+      return row;
+    });
+    return { head: head, rows: rows, note: tm && oc ? 'X·Y: ' + oc.label : '' };
+  }
+  function slopeText() {
+    return slopeRows().map(function (o) {
+      var s = okR(o.s) ? dmsPair(o.s) : null, e = okR(o.e) ? dmsPair(o.e) : null;
+      var pl = okR(o.s) && o.s.place ? o.s.place.name : okR(o.e) && o.e.place ? o.e.place.name : '';
+      return o.sl.name + ' 비탈면은 ' + (pl ? pl + '에 위치하며, ' : '') + (s ? '시점부는 위도 ' + s.la + ', 경도 ' + s.lo : '') + (s && e ? ', ' : '') + (e ? '종점부는 위도 ' + e.la + ', 경도 ' + e.lo : '') + '이다.';
+    }).join('\n');
+  }
+  function boreTable(tm) {
+    var com = bCommon();
+    var head = tm ? ['순번', '공번', '위치(주소)', '위도', '경도', 'X(북)', 'Y(동)'] : ['순번', '위치(주소)', '위치/좌표(경도, 위도)', '굴착 깊이', '굴착 지름', '굴착 목적'];
+    var rows = BO.map(function (b, i) {
+      var r = rowFor('b', i), ok = okR(r), p = ok ? bPair(r) : null, pl = ok && r.place ? r.place.name : '';
+      if (tm) return [i + 1, b.name, pl, p ? p.la : '', p ? p.lo : '', ok ? r.oN.toFixed(3) : '', ok ? r.oE.toFixed(3) : ''];
+      return [i + 1, pl, p ? p.lo + '\n' + p.la : '', b.depth != null ? b.depth : com.depth, b.dia != null ? b.dia : com.dia, b.pur != null ? b.pur : com.pur];
+    });
+    return { head: head, rows: rows };
+  }
+  // 한글·엑셀에 표로 붙도록 HTML 표와 탭 글을 함께 복사한다(칸 안 줄바꿈은 <br>)
+  function copyTable(T) {
+    if (!T.rows.length) { toast('목록에 추가한 항목이 없습니다. "목록에 추가"를 먼저 누르세요.'); return; }
+    var cell = function (v, th) { return '<' + th + ' style="border:1px solid #000;padding:2px 6px">' + esc(v).replace(/\n/g, '<br>') + '</' + th + '>'; };
+    var html = '<table style="border-collapse:collapse">' + '<tr>' + T.head.map(function (h) { return cell(h, 'th'); }).join('') + '</tr>' +
+      T.rows.map(function (r) { return '<tr>' + r.map(function (v) { return cell(v, 'td'); }).join('') + '</tr>'; }).join('') + '</table>';
+    var tsv = [T.head].concat(T.rows).map(function (r) { return r.map(function (v) { v = String(v); return /[\n\t"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join('\t'); }).join('\n');
+    var msg = '표를 복사했습니다. 한글이나 엑셀 표에 붙여 넣으세요.';
+    try {
+      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([tsv], { type: 'text/plain' }) })]).then(function () { toast(msg); }, viaSel);
+        return;
+      }
+    } catch (e) {}
+    viaSel();
+    function viaSel() {
+      var d = document.createElement('div'); d.contentEditable = 'true'; d.style.cssText = 'position:fixed;left:-9999px;top:0'; d.innerHTML = html; document.body.appendChild(d);
+      var rg = document.createRange(); rg.selectNodeContents(d); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(rg);
+      try { document.execCommand('copy'); toast(msg); } catch (e) { toast('복사 실패: 표를 직접 선택해 복사하세요'); }
+      sel.removeAllRanges(); d.remove();
+    }
+  }
+  // CAD ID 결과 한 줄(X = 동, Y = 북)이나 두 값이 한 칸에 들어오면 나눠 넣는다
+  function splitInto(xId, yId, onMany) {
+    var el = $(xId);
+    function fromText(t) {
+      var m = t.match(/X\s*[=:]\s*(-?[\d,.]+)[^\d-]+Y\s*[=:]\s*(-?[\d,.]+)/i);
+      if (m && /Z\s*[=:]/i.test(t)) { $(xId).value = m[2].replace(/,/g, ''); $(yId).value = m[1].replace(/,/g, ''); toast('CAD 좌표로 보고 X(동)·Y(북)를 측량 순서 X(북)·Y(동)로 바꿔 넣었습니다.'); return true; }
+      var parts = t.trim().split(/\t|\s*,\s+|\s{2,}|\s+(?=[-\d])/).filter(Boolean);
+      if (parts.length === 2 && parts.every(function (p) { return isFinite(C.num(p)); })) { $(xId).value = parts[0]; $(yId).value = parts[1]; return true; }
+      return false;
+    }
+    el.addEventListener('paste', function (e) {
+      var t = (e.clipboardData || window.clipboardData).getData('text');
+      if (onMany && /\n.*\S/.test(t.trim())) { e.preventDefault(); onMany(t); return; }
+      if (fromText(t)) { e.preventDefault(); later(); }
+    });
+    el.addEventListener('change', function () { if (fromText(el.value)) later(); });
+  }
+  splitInto('sX', 'sY'); splitInto('eX', 'eY');
+  splitInto('bX', 'bY', function (t) {
+    var T = C.parseTable(t), n = 0;
+    T.rows.forEach(function (r, i) {
+      var v = T.valCols.map(function (j) { return r[j]; }).filter(Boolean);
+      if (v.length >= 2) { BO.push({ name: T.nameCol >= 0 ? r[T.nameCol] : 'BH-' + (BO.length + 1), x: v[0], y: v[1] }); n++; }
+    });
+    save('coord.bores', BO); toast(n + '개 공을 추가했습니다.'); later();
+  });
+  $('sAdd').onclick = function () {
+    var p = { name: $('sName').value.trim() || '비탈면 ' + (SL.length + 1), s: [$('sX').value.trim(), $('sY').value.trim()], e: [$('eX').value.trim(), $('eY').value.trim()] };
+    if (!(p.s[0] && p.s[1]) && !(p.e[0] && p.e[1])) { toast('시점부나 종점부 X·Y를 먼저 넣으세요.'); return; }
+    SL.push(p); save('coord.slopes', SL);
+    ['sName', 'sX', 'sY', 'eX', 'eY'].forEach(function (id) { $(id).value = ''; });
+    $('sX').focus(); later();
+  };
+  $('sEx').onclick = function () { $('sName').value = '깎기 1 (예시)'; $('sX').value = '408479.17'; $('sY').value = '222400.71'; $('eX').value = '408600.52'; $('eY').value = '222554.94'; later(); };
+  $('bAdd').onclick = function () {
+    var x = $('bX').value.trim(), y = $('bY').value.trim();
+    if (!x || !y) { toast('X와 Y를 모두 넣으세요.'); return; }
+    BO.push({ name: $('bName').value.trim() || 'BH-' + (BO.length + 1), x: x, y: y }); save('coord.bores', BO);
+    $('bName').value = ''; $('bX').value = ''; $('bY').value = ''; $('bX').focus(); later();
+  };
+  $('bEx').onclick = function () {
+    BO = [{ name: 'BH-1', x: '408479.17', y: '222400.71' }, { name: 'BH-2', x: '408538.17', y: '222473.34' }, { name: 'BH-3', x: '408600.52', y: '222554.94' }];
+    save('coord.bores', BO); later();
+  };
+  $('bClr').onclick = function () { BO = []; save('coord.bores', BO); later(); };
+  ['sName', 'sX', 'sY', 'eX', 'eY', 'bName', 'bX', 'bY', 'bDepth', 'bDia', 'bPur'].forEach(function (id) {
+    $(id).addEventListener('input', later);
+    $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); (/^b/.test(id) ? $('bAdd') : $('sAdd')).click(); } });
+  });
+  ['bDepth', 'bDia', 'bPur'].forEach(function (id) { $(id).addEventListener('change', function () { save('coord.bcommon', bCommon()); }); });
+  (function () { var c = load('coord.bcommon', null); if (c) { $('bDepth').value = c.depth; $('bDia').value = c.dia; $('bPur').value = c.pur; } })();
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-c],[data-del-s],[data-del-b]'); if (!b) return;
+    if (b.dataset.c != null) copy(b.dataset.c);
+    else if (b.dataset.delS != null) { SL.splice(+b.dataset.delS, 1); save('coord.slopes', SL); later(); }
+    else if (b.dataset.delB != null) { BO.splice(+b.dataset.delB, 1); save('coord.bores', BO); later(); }
+  });
+  function setUse(u) {
+    use = u; save('coord.use', u);
+    $('useSeg').querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.u === u); });
+    $('slopePane').hidden = u !== 'slope'; $('borePane').hidden = u !== 'bore'; $('freePane').hidden = u !== 'free';
+    $('detail').hidden = u !== 'free'; document.querySelector('.grid').classList.toggle('solo', u !== 'free');
+    if (u === 'free') $('adv').open = true;
+    st.sel = 0; later();
+  }
+  $('useSeg').querySelectorAll('button').forEach(function (b) { b.onclick = function () { setUse(b.dataset.u); }; });
+  setUse(load('coord.use', 'slope'));
 
   // ── 이벤트 ──
   var tm;
