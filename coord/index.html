@@ -125,14 +125,14 @@ footer li{margin:3px 0}
   </div>
 
   <div id="slopePane">
-    <div class="steps3">CAD에서 <b>ID</b> 명령으로 점을 찍고 나온 줄(<code>X = … Y = … Z = …</code>)을 X칸에 통째로 붙여 넣어도 됩니다. 측량 성과표의 X(북)·Y(동)를 그대로 옮겨 적어도 됩니다.</div>
+    <div class="steps3">X칸에 <b>한 줄로 넣으면 알아서 나눕니다.</b> CAD <b>ID</b> 결과 줄(<code>X = … Y = … Z = …</code>)을 그대로 붙여도 되고, <code>408479.17 222400.71</code>처럼 두 숫자를 한 줄로 쳐도 됩니다. 측량 성과표 X(북)·Y(동)를 칸마다 적어도 됩니다.</div>
     <details class="help cadguide" id="gS"><summary>처음이면 펼쳐 보기: CAD에서 <b>ID</b>로 찍어 복사하는 법</summary>
       <ol>
         <li><b>도면 좌표부터 확인.</b> 도면이 수치지형도·측량 성과 좌표 그대로여야 합니다. 아무 점이나 ID로 찍어 X·Y가 둘 다 <b>여섯~일곱 자리 숫자</b>(예: X = 222400…, Y = 408479…, UTM-K 도면은 일곱 자리)로 나오면 됩니다. 0 근처 작은 숫자가 나오면 임의 원점 도면이라 쓸 수 없습니다.</li>
         <li><b>객체 스냅</b>(<kbd>F3</kbd>)을 켜고 끝점·노드에 정확히 붙게 합니다.</li>
         <li>명령창에 <kbd>ID</kbd> <kbd>Enter</kbd> → 점 클릭. <b>시점부 먼저</b> 찍고, <kbd>Enter</kbd>(이전 명령 반복) 후 <b>종점부</b>를 찍습니다.</li>
         <li><b>복사:</b> 명령창 위쪽에 남은 기록을 마우스로 끌어 선택하고 <kbd>Ctrl</kbd>+<kbd>C</kbd>. 기록이 짧게만 보이면 <kbd>F2</kbd>로 기록 창을 크게 연 뒤 같은 방법으로 복사합니다. <code>명령: ID</code> 같은 줄이 섞여도, 여러 점을 한꺼번에 복사해도 괜찮습니다. 명령창이 아예 안 보이면 <kbd>Ctrl</kbd>+<kbd>9</kbd>.</li>
-        <li>아래 <b>명령창 붙여넣기</b> 칸(또는 시점부 X칸)에 <kbd>Ctrl</kbd>+<kbd>V</kbd>. 두 점이면 <b>먼저 찍은 점이 시점부, 다음 점이 종점부</b>로 들어갑니다. 한 점만 붙이면 붙인 칸의 자리(시점부·종점부)에 들어갑니다.</li>
+        <li>시점부(또는 종점부) <b>X칸에 그 한 줄을 그대로</b> <kbd>Ctrl</kbd>+<kbd>V</kbd>. X·Y로 알아서 나뉘어 들어갑니다. 두 점을 한꺼번에 복사해 붙이면 <b>먼저 찍은 점이 시점부, 다음 점이 종점부</b>로 들어갑니다.</li>
       </ol>
       <div class="cmdwin" aria-label="CAD 명령창 예시 그림"><span class="c">명령: ID</span>
 <span class="sel">점 지정:  X = 222400.7100     Y = 408479.1700     Z = 0.0000</span>
@@ -141,7 +141,6 @@ footer li{margin:3px 0}
 <span class="k">명령:</span> <span class="c">← 파란 부분처럼 끌어 선택 → Ctrl+C</span></div>
       <p class="note">CAD는 X가 동쪽, Y가 북쪽입니다. 측량 성과표(X 북, Y 동)와 반대라서, 이 도구가 붙여 넣을 때 알아서 바꿔 넣습니다. Z(높이)는 쓰지 않습니다. 손으로 옮겨 적지 않으니 십만 자리·소수 넷째 자리 오타가 끼어들 틈이 없습니다. 다른 CAD도 <code>X = … Y = … Z = …</code> 꼴로 나오면 똑같이 읽습니다.</p>
     </details>
-    <div class="cadin"><textarea id="sCad" spellcheck="false" placeholder="CAD 명령창에서 복사한 것을 여기에 Ctrl+V (시점부 → 종점부 순서로 찍은 두 점)"></textarea></div>
     <label class="f" for="sName">비탈면 이름</label>
     <input id="sName" type="text" placeholder="예: 깎기 3 (STA.10+250~10+480)" autocomplete="off">
     <div class="fig">
@@ -155,12 +154,12 @@ footer li{margin:3px 0}
       </svg>
       <div class="ends">
         <div class="end" id="boxE"><b>종점부</b>
-          <label class="f" for="eX">X (북쪽 값)</label><input id="eX" type="text" inputmode="decimal" placeholder="예: 408600.52" autocomplete="off">
+          <label class="f" for="eX">X (북쪽 값)</label><input id="eX" type="text" placeholder="예: 408600.52  또는 CAD 줄 통째로" autocomplete="off">
           <label class="f" for="eY">Y (동쪽 값)</label><input id="eY" type="text" inputmode="decimal" placeholder="예: 222554.94" autocomplete="off">
           <div class="out" id="oE"></div>
         </div>
         <div class="end" id="boxS"><b>시점부</b>
-          <label class="f" for="sX">X (북쪽 값)</label><input id="sX" type="text" inputmode="decimal" placeholder="예: 408479.17" autocomplete="off">
+          <label class="f" for="sX">X (북쪽 값)</label><input id="sX" type="text" placeholder="예: 408479.17  또는 CAD 줄 통째로" autocomplete="off">
           <label class="f" for="sY">Y (동쪽 값)</label><input id="sY" type="text" inputmode="decimal" placeholder="예: 222400.71" autocomplete="off">
           <div class="out" id="oS"></div>
         </div>
@@ -179,7 +178,7 @@ footer li{margin:3px 0}
         <li><b>객체 스냅</b>(<kbd>F3</kbd>)을 켜고 끝점·노드에 정확히 붙게 합니다.</li>
         <li>명령창에 <kbd>ID</kbd> <kbd>Enter</kbd> → 점 클릭. 공 위치를 <b>공번 순서대로</b> 찍습니다. 한 점 찍고 <kbd>Enter</kbd>로 반복.</li>
         <li><b>복사:</b> 명령창 위쪽에 남은 기록을 마우스로 끌어 선택하고 <kbd>Ctrl</kbd>+<kbd>C</kbd>. 기록이 짧게만 보이면 <kbd>F2</kbd>로 기록 창을 크게 연 뒤 같은 방법으로 복사합니다. <code>명령: ID</code> 같은 줄이 섞여도, 여러 점을 한꺼번에 복사해도 괜찮습니다. 명령창이 아예 안 보이면 <kbd>Ctrl</kbd>+<kbd>9</kbd>.</li>
-        <li>아래 <b>명령창 붙여넣기</b> 칸에 <kbd>Ctrl</kbd>+<kbd>V</kbd>. 찍은 순서대로 BH-1, BH-2 … 로 들어갑니다(공번은 표에서 바꾸면 됩니다).</li>
+        <li><b>X칸에 그대로</b> <kbd>Ctrl</kbd>+<kbd>V</kbd>. 한 줄이면 X·Y로 나뉘어 들어가고, 여러 점을 한꺼번에 붙이면 찍은 순서대로 BH-1, BH-2 … 로 바로 추가됩니다.</li>
       </ol>
       <div class="cmdwin" aria-label="CAD 명령창 예시 그림"><span class="c">명령: ID</span>
 <span class="sel">점 지정:  X = 222400.7100     Y = 408479.1700     Z = 0.0000</span>
@@ -188,7 +187,6 @@ footer li{margin:3px 0}
 <span class="k">명령:</span> <span class="c">← 파란 부분처럼 끌어 선택 → Ctrl+C</span></div>
       <p class="note">CAD는 X가 동쪽, Y가 북쪽입니다. 측량 성과표(X 북, Y 동)와 반대라서, 이 도구가 붙여 넣을 때 알아서 바꿔 넣습니다. Z(높이)는 쓰지 않습니다. 손으로 옮겨 적지 않으니 십만 자리·소수 넷째 자리 오타가 끼어들 틈이 없습니다. 다른 CAD도 <code>X = … Y = … Z = …</code> 꼴로 나오면 똑같이 읽습니다.</p>
     </details>
-    <div class="cadin"><textarea id="bCad" spellcheck="false" placeholder="CAD 명령창에서 복사한 것을 여기에 Ctrl+V (찍은 순서대로 공이 추가됩니다)"></textarea></div>
     <div class="opts">
       <div><label class="f" for="bDepth">굴착 깊이 (모든 공)</label><input id="bDepth" type="text" value="30m"></div>
       <div><label class="f" for="bDia">굴착 지름</label><input id="bDia" type="text" value="76mm"></div>
@@ -196,7 +194,7 @@ footer li{margin:3px 0}
     </div>
     <div class="pt" style="margin-top:6px">
       <div><label class="f" for="bName">공번</label><input id="bName" type="text" placeholder="예: BH-1" autocomplete="off"></div>
-      <div><label class="f" for="bX">X (북쪽 값)</label><input id="bX" type="text" inputmode="decimal" placeholder="예: 408479.17" autocomplete="off"></div>
+      <div><label class="f" for="bX">X (북쪽 값)</label><input id="bX" type="text" placeholder="예: 408479.17  또는 CAD 줄 통째로" autocomplete="off"></div>
       <div><label class="f" for="bY">Y (동쪽 값)</label><input id="bY" type="text" inputmode="decimal" placeholder="예: 222400.71" autocomplete="off"></div>
       <button class="btn fill" id="bAdd">공 추가</button>
     </div>
