@@ -585,11 +585,11 @@
   }
   function boreTable(tm) {
     var com = bCommon();
-    var head = tm ? ['순번', '공번', '위치(주소)', '위도', '경도', 'X(북)', 'Y(동)'] : ['순번', '위치(주소)', '위치/좌표(경도, 위도)', '굴착 깊이', '굴착 지름', '굴착 목적'];
+    var head = tm ? ['순번', '공번', '위치(주소)', '위도', '경도', 'X(북)', 'Y(동)'] : ['순번', '공번', '위치(주소)', '위치/좌표(경도, 위도)', '굴착 깊이', '굴착 지름', '굴착 목적'];
     var rows = BO.map(function (b, i) {
       var r = rowFor('b', i), ok = okR(r), p = ok ? bPair(r) : null, pl = ok && r.place ? r.place.name : '';
       if (tm) return [i + 1, b.name, pl, p ? p.la : '', p ? p.lo : '', ok ? r.oN.toFixed(3) : '', ok ? r.oE.toFixed(3) : ''];
-      return [i + 1, pl, p ? p.lo + '\n' + p.la : '', b.depth != null ? b.depth : com.depth, b.dia != null ? b.dia : com.dia, b.pur != null ? b.pur : com.pur];
+      return [i + 1, b.name, pl, p ? p.lo + '\n' + p.la : '', b.depth != null ? b.depth : com.depth, b.dia != null ? b.dia : com.dia, b.pur != null ? b.pur : com.pur];
     });
     return { head: head, rows: rows };
   }
