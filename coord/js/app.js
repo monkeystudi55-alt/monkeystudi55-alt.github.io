@@ -32,6 +32,9 @@
       var A = d[1], grid = {};
       A.emd.forEach(function (e, i) { var k = Math.floor(e[2] * 10) + ',' + Math.floor(e[3] * 10); (grid[k] = grid[k] || []).push(i); });
       PL = { sido: sido, A: A, grid: grid };
+      var seen = {}, opts = [];
+      A.sgg.forEach(function (g) { var v = A.sido[g[0]] + ' ' + g[1]; if (!seen[v]) { seen[v] = 1; opts.push('<option value="' + v.replace(/"/g, '') + '">'); } });
+      var dl = document.getElementById('sggList'); if (dl) dl.innerHTML = opts.join('');
       return PL;
     }).catch(function (e) { plErr = e; return null; });
   }
@@ -315,8 +318,7 @@
     $('sum').innerHTML = h + '</div>';
     $('sum').querySelectorAll('button[data-ch]').forEach(function (b) {
       b.onclick = function () {
-        var c = res.choose[+b.dataset.ch], p = c.h.first.place, sgg = p.sgg.split(' ')[0];
-        var v = (/^(중구|동구|서구|남구|북구)$/.test(sgg) ? p.sido.slice(0, 2) + ' ' : '') + sgg;
+        var c = res.choose[+b.dataset.ch], p = c.h.first.place, v = p.sido + ' ' + p.sgg;
         $('site').value = v; saveSite(v);
         $('inCrs').value = c.h.id;
         compute();
