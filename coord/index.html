@@ -229,7 +229,7 @@ footer li{margin:3px 0}
     <div><label class="f" for="inCrs">좌표계</label><select id="inCrs"></select></div>
     <div><label class="f" for="inOrder">두 값의 순서 (평면 좌표)</label>
       <select id="inOrder"><option value="auto">자동 판별</option><option value="NE">X(북), Y(동) — 측량 성과 관례</option><option value="EN">Y(동), X(북) — CAD 순서</option></select></div>
-    <div><label class="f" for="site">과업 시·군·구 (선택, 번지는 필요 없음)</label><input id="site" type="text" list="sggList" placeholder="예: 성남시 · 계룡시 · 서울 중구" autocomplete="off"><datalist id="sggList"></datalist></div>
+    <div><label class="f" for="site">과업 시·군·구 (선택, 번지는 필요 없음)</label><input id="site" type="text" list="sggList" placeholder="예: 성남시 · 거창군 · 서울 중구" autocomplete="off"><datalist id="sggList"></datalist></div>
   </div>
   <p class="note" style="margin:6px 0 0">과업 시·군·구는 같은 숫자가 여러 지역으로 읽힐 때(예: 중부원점이면 성남, 동부원점이면 삼척) 어느 쪽인지 정하는 데만 씁니다. 시·군·구 이름이면 충분하고, 몇 글자 치면 목록에서 고를 수 있습니다. 비워 두면 헷갈릴 때마다 지역 단추로 묻고, 고른 곳을 기억합니다.</p>
   <h3>내보낼 형식</h3>
@@ -289,6 +289,6 @@ footer li{margin:3px 0}
 </footer>
 <div class="toast" id="toast"></div>
 <script src="js/coord.js"></script>
-<script src="js/app.js"></script>
+<script src="js/app.js?v=20261221b"></script>
 </body>
 </html>
