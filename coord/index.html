@@ -54,12 +54,12 @@ textarea{width:100%;min-height:170px;padding:10px;border:1.5px solid var(--hard)
 .cadin{display:flex;gap:8px;align-items:stretch;margin:6px 0 4px}.cadin textarea{flex:1;min-height:44px;height:44px;font-family:var(--mono);font-size:12.5px;resize:vertical}
 .cmdwin{background:#1e2329;color:#d7dde4;font-family:var(--mono);font-size:12px;line-height:1.65;border-radius:6px;padding:8px 10px;margin:8px 0;overflow:auto;white-space:pre}
 .cmdwin .sel{background:#2f5fa8;color:#fff}.cmdwin .c{color:#8b96a3}.cmdwin .k{color:#ffcf6b}
-.cadguide ol{margin:6px 0 4px;padding-left:20px}.cadguide li{margin:3px 0}kbd{font-family:var(--mono);font-size:12px;border:1px solid var(--hard);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:#fff}
-button.x2{font-size:11px;padding:1px 6px;margin-left:6px;vertical-align:top}
+.cadguide ol{margin:6px 0 4px;padding-left:20px}.cadguide li{margin:3px 0}kbd{font-family:var(--mono);font-size:12px;border:1px solid var(--hard);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:var(--field);color:var(--ink)}
+button.x2{font-size:11px;padding:1px 6px;margin-left:6px;vertical-align:top}td.two button.x2{display:block;margin:4px 0 0}table.lst td.two{white-space:pre-line;min-width:9.5em}
 .steps3{font-size:13.5px;border-left:3px solid var(--orange);padding:4px 10px;margin:0 0 10px;color:var(--lead)}
 .steps3 code,.out code{font-family:var(--mono);font-size:12.5px}
-.fig{margin-top:10px}.fig svg{display:block;width:100%;height:auto;max-height:190px}
-.ends{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:-4px}
+.fig{margin-top:10px}.fig svg{display:block;width:100%;height:auto;max-height:200px}
+.ends{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}
 @media(max-width:640px){.ends{grid-template-columns:minmax(0,1fr)}}
 .end{border:1.5px solid var(--hard);border-radius:10px;padding:10px 12px}
 .end>b{color:var(--orange);font-size:15px}
@@ -145,13 +145,13 @@ footer li{margin:3px 0}
     <label class="f" for="sName">비탈면 이름</label>
     <input id="sName" type="text" placeholder="예: 깎기 3 (STA.10+250~10+480)" autocomplete="off">
     <div class="fig">
-      <svg viewBox="0 0 640 170" role="img" aria-label="비탈면 정면도: 왼쪽 아래 종점부, 오른쪽 아래 시점부">
+      <svg viewBox="0 0 640 196" role="img" aria-label="비탈면 정면도: 왼쪽 아래 종점부, 오른쪽 아래 시점부">
         <path d="M60 150 L60 70 C60 18 200 10 320 10 C440 10 580 18 580 70 L580 150 Z" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.6"/>
-        <text x="320" y="88" text-anchor="middle" font-size="17" fill="var(--sub)">비탈면</text>
-        <text x="320" y="166" text-anchor="middle" font-size="13" fill="var(--sub)">하부 (도로 쪽)</text>
-        <circle cx="60" cy="150" r="8" fill="var(--orange)"/><circle cx="580" cy="150" r="8" fill="var(--orange)"/>
-        <text x="74" y="140" font-size="15" font-weight="700" fill="var(--ink)">종점부</text>
-        <text x="566" y="140" text-anchor="end" font-size="15" font-weight="700" fill="var(--ink)">시점부</text>
+        <text x="320" y="90" text-anchor="middle" font-size="22" fill="var(--sub)">비탈면</text>
+        <text x="320" y="186" text-anchor="middle" font-size="18" fill="var(--sub)">하부 (도로 쪽)</text>
+        <circle cx="60" cy="150" r="9" fill="var(--orange)"/><circle cx="580" cy="150" r="9" fill="var(--orange)"/>
+        <text x="78" y="138" font-size="21" font-weight="700" fill="var(--ink)">종점부</text>
+        <text x="562" y="138" text-anchor="end" font-size="21" font-weight="700" fill="var(--ink)">시점부</text>
       </svg>
       <div class="ends">
         <div class="end" id="boxE"><b>종점부</b>
@@ -289,7 +289,7 @@ footer li{margin:3px 0}
   <p><a href="/">엔지니어의 작업대</a>의 다른 도구 · 만든 과정은 <a href="https://blog.geoenghub.com/">작업대 제작기</a>에 기록해 두었습니다. · <a href="/privacy/">개인정보처리방침</a></p>
 </footer>
 <div class="toast" id="toast"></div>
-<script src="js/coord.js?v=20261221c"></script>
-<script src="js/app.js?v=20261221c"></script>
+<script src="js/coord.js?v=20261221d"></script>
+<script src="js/app.js?v=20261221d"></script>
 </body>
 </html>
