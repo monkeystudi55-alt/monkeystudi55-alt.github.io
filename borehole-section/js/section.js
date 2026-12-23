@@ -18,8 +18,11 @@
     elStep: 0,         // EL 눈금 간격(m), 0 = 자동
     baseEl: null,      // 기준 EL, null = 자동
     baseLine: false,   // 계획고가 있어도 기준 EL 수평선을 그림
-    offLimit: 50, aheadLimit: null, mode: 'nearest',
-    columns: 4, showN: true, showUscs: false, hatch: null,
+    offLimit: 50, aheadLimit: null, mode: 'nearest',   // offLeft·offRight를 주면 좌우 한계를 따로 쓴다
+    drop: null, pick: null,                            // 사용자가 뺀 공, 횡단별로 넣고 뺀 것 (align.js assign 참고)
+    columns: 4, showN: true, showUscs: false,
+    hatchBy: 'name',   // 지층 무늬: 'name' 지층명 우선, 'soil' 토질(통일분류) 우선
+    hatch: null,
   };
   const niceStep = r => r > 60 ? 20 : r > 24 ? 10 : r > 10 ? 5 : 2;
   const elTxt = (v, d = 0) => (v < 0 ? 'EL.(-)' : 'EL.') + Math.abs(v).toFixed(d);
@@ -32,11 +35,11 @@
     const interval = opt.interval > 0 ? opt.interval : 20;
     if (o.aheadLimit == null) o.aheadLimit = interval / 2;
     const good = holes.filter(h => isFinite(h.el) && h.layers && h.layers.length);
-    const res = A.assign(al, secs, good, o);
-    for (const h of holes) if (!good.includes(h)) res.rows.push({ id: h.id, hole: h, placed: [], notes: [], reason: !isFinite(h.el) ? '지반고 없음' : '지층 없음' });
+    const res = A.assign(al, secs, good, { ...o, drop: o.drop || undefined, pick: o.pick || undefined });
+    for (const h of holes) if (!good.includes(h)) res.rows.push({ id: h.id, hole: h, placed: [], cand: [], notes: [], reason: !isFinite(h.el) ? '지반고 없음' : '지층 없음' });
 
     const u = o.unit, V = o.vex, mm = o.scale / 1000, th = o.textMm * mm, w = o.colMm * mm;
-    const symOpt = { ...B.DEF, unit: u, vex: V, colW: w, textH: th, hatchMul: o.scale / 200, showN: o.showN, showUscs: o.showUscs, hatch: o.hatch || undefined };
+    const symOpt = { ...B.DEF, unit: u, vex: V, colW: w, textH: th, hatchMul: o.scale / 200, showN: o.showN, showUscs: o.showUscs, hatchBy: o.hatchBy, hatch: o.hatch || undefined };
     const holeBlocks = new Map(), used = new Map();
     const symName = h => {
       if (holeBlocks.has(h)) return holeBlocks.get(h).name;
@@ -118,12 +121,12 @@
 
   // 평면 확인도(실제 좌표): 측선, 측점, 횡단선, 시추공, 끌어온 자취
   function planDXF(al, L, allSecs) {
-    const o = L.opt, u = o.unit, th = o.textMm * o.scale / 1000 * 2 * u, E = [], W = isFinite(o.offLimit) ? o.offLimit : 50;
+    const o = L.opt, u = o.unit, th = o.textMm * o.scale / 1000 * 2 * u, E = [], lim = v => v > 0 && isFinite(v) ? v : 50, WL = lim(o.offLeft != null ? o.offLeft : o.offLimit), WR = lim(o.offRight != null ? o.offRight : o.offLimit), W = Math.max(WL, WR);
     E.push({ t: 'poly', l: 'BH-ALIGN', closed: false, pts: al.pts.map(p => [p[0] * u, p[1] * u, p[2] || 0]) });
     const usedSta = new Set(L.sections.map(s => s.sta));
     for (const s of allSecs) {
-      const rx = Math.sin(s.dir), ry = -Math.cos(s.dir), k = usedSta.has(s.sta) ? W : Math.min(W, 5);
-      E.push({ t: 'line', l: usedSta.has(s.sta) ? 'BX-SECT' : 'BX-STA', x1: (s.x - rx * k) * u, y1: (s.y - ry * k) * u, x2: (s.x + rx * k) * u, y2: (s.y + ry * k) * u });
+      const rx = Math.sin(s.dir), ry = -Math.cos(s.dir), big = usedSta.has(s.sta), kl = big ? WL : Math.min(WL, 5), k = big ? WR : Math.min(WR, 5);
+      E.push({ t: 'line', l: usedSta.has(s.sta) ? 'BX-SECT' : 'BX-STA', x1: (s.x - rx * kl) * u, y1: (s.y - ry * kl) * u, x2: (s.x + rx * k) * u, y2: (s.y + ry * k) * u });
       E.push({ t: 'text', l: 'BX-STA', x: (s.x + rx * k) * u, y: (s.y + ry * k) * u, h: th * 0.7, s: A.fmtSta(s.sta), ha: 0, va: 2 });
     }
     for (const r of L.rows) for (const p of r.placed) {

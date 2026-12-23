@@ -2,7 +2,7 @@
 # 실행: python3 tools/make_template.py  (ezdxf 1.4, MIT)  → js/dxf_template.js
 import ezdxf, json, os
 from ezdxf.tools import pattern
-CATS = [('FILL',33),('ALLU',51),('RS',41),('WR',31),('SR',141),('MR',151),('HR',161),('ETC',8)]
+CATS = [('FILL',33),('ALLU',51),('COLL',43),('RS',41),('WR',31),('SR',141),('MR',151),('HR',161),('ETC',8)]
 LAYERS = [('BH-COL',7),('BH-TEXT',7),('BH-DEPTH',8),('BH-NVAL',1),('BH-GWL',5),('BH-INTERP',8),('BH-GROUND',3),('BH-PLAN',7),('BH-PLAN-TXT',7),('BH-ALIGN',6),('BH-OFFSET',8),('BH-FAR',8),
   # 횡단 투영: 기준점, EL 눈금, 기준 EL 수평선, 제목, 투영 주기, 측점·횡단선(평면)
   ('BX-BASE',1),('BX-EL',8),('BX-ELLINE',4),('BX-TITLE',7),('BX-NOTE',30),('BX-STA',8),('BX-SECT',9),('BX-PROJ',30)]
@@ -11,7 +11,7 @@ d.linetypes.add('DASHED', pattern=[0.75, 0.5, -0.25], description='Dashed __ __ 
 for n, c in LAYERS: d.layers.add(n, color=c, linetype='DASHED' if n in ('BH-INTERP','BH-FAR','BX-PROJ') else 'Continuous')
 for k, c in CATS:
     d.layers.add('BH-FILL-' + k, color=c)
-    d.layers.add('BH-HATCH-' + k, color=c)
+    d.layers.add('BH-HATCH-' + k, color=7, lineweight=9)   # 실제 주상도처럼 검정 가는 선. 색은 도면층에서 바꾼다
 d.styles.add('BH_KOR', font='malgun.ttf')
 d.header['$INSUNITS'] = 6
 import io

@@ -7,7 +7,8 @@
   // ── 지층 분류 (표시색: AutoCAD ACI 번호 / 미리보기 RGB) ─────────────────────
   const CATS = [
     { key: 'FILL', name: '매립층', kw: ['매립', '성토', '표토'], aci: 33, rgb: '#a08a6c' },
-    { key: 'ALLU', name: '퇴적층', kw: ['퇴적', '충적', '점토', '실트', '모래', '자갈', '사력', '전석'], aci: 51, rgb: '#e6d36a' },
+    { key: 'ALLU', name: '퇴적층', kw: ['퇴적', '충적', '해성', '하상', '점토', '실트', '모래', '자갈', '사력', '전석', '호박돌', '점성토', '사질토'], aci: 51, rgb: '#e6d36a' },
+    { key: 'COLL', name: '붕적층', kw: ['붕적', '애추', '테일러스'], aci: 43, rgb: '#c9b48a' },
     { key: 'RS', name: '풍화토', kw: ['풍화토', '잔류토'], aci: 41, rgb: '#e0a75a' },
     { key: 'WR', name: '풍화암', kw: ['풍화암'], aci: 31, rgb: '#c47f45' },
     { key: 'SR', name: '연암', kw: ['연암'], aci: 141, rgb: '#7fa7c9' },
@@ -15,10 +16,11 @@
     { key: 'HR', name: '경암', kw: ['경암'], aci: 161, rgb: '#3d5f8c' },
     { key: 'ETC', name: '기타', kw: [], aci: 8, rgb: '#9a9a9a' },
   ];
+  // 토질 이름(모래·점토…)은 맨 나중에 본다. "풍화토(실트질 모래)"가 퇴적층으로 가지 않게 한다
+  const CAT_ORDER = ['FILL', 'COLL', 'RS', 'WR', 'SR', 'MR', 'HR', 'ALLU', 'ETC'];
   function classify(name) {
     const s = String(name || '');
-    // 긴 키워드 우선(예: '풍화암' 안의 '암'보다 먼저), 순서대로 검사
-    for (const c of CATS) for (const k of c.kw) if (s.includes(k)) return c;
+    for (const key of CAT_ORDER) { const c = CATS.find(k => k.key === key); if (c.kw.some(k => s.includes(k))) return c; }
     return CATS[CATS.length - 1];
   }
 
@@ -107,45 +109,18 @@
       // 같은 지층명 연속 → 경계 누락 의심
       h.layers.forEach((L, i) => { if (i && L.name === h.layers[i - 1].name) warns.push(`시추공 ${h.id}: ${L.top} m 경계 위아래 지층명이 같습니다(${L.name}).`); });
       // 분류 순서 역전(암 아래 흙) 경고 — 실제로 있을 수 있어 경고만
-      const order = ['FILL', 'ALLU', 'RS', 'WR', 'SR', 'MR', 'HR'];
+      const order = ['FILL', 'ALLU', 'COLL', 'RS', 'WR', 'SR', 'MR', 'HR'];
       for (let i = 1; i < h.layers.length; i++) {
         const a = order.indexOf(h.layers[i - 1].cat.key), b = order.indexOf(h.layers[i].cat.key);
-        if (a >= 3 && b >= 0 && b < 3) warns.push(`시추공 ${h.id}: ${h.layers[i].top} m에서 암 아래 흙층(${h.layers[i].name})이 나옵니다. 협재층이면 무시하세요.`);
+        if (a >= 4 && b >= 0 && b < 4) warns.push(`시추공 ${h.id}: ${h.layers[i].top} m에서 암 아래 흙층(${h.layers[i].name})이 나옵니다. 협재층이면 무시하세요.`);
       }
     }
     return { holes: [...holes.values()], errors, warns };
   }
 
-  // ── 해치 패턴 (지층 세분류 → AutoCAD 패턴). 배율은 m 도면 기준(단위 배율을 곱함), acadiso.pat 정의와 같은 값 ──
-  const DXFLIB = (typeof module !== 'undefined' && module.exports) ? require('./dxf_template.js') : root.BH_DXF;
-  const HATCH_DEF = {
-    FILL: { name: '매립층', pat: 'EARTH', scale: 0.03, angle: 45 },
-    CLAY: { name: '점토', pat: 'CLAY', scale: 0.03, angle: 0 },
-    SILT: { name: '실트', pat: 'DASH', scale: 0.05, angle: 0 },
-    SAND: { name: '모래', pat: 'AR-SAND', scale: 0.006, angle: 0 },
-    GRAVEL: { name: '자갈', pat: 'GRAVEL', scale: 0.03, angle: 0 },
-    ALLU: { name: '퇴적층(기타)', pat: 'SACNCR', scale: 0.04, angle: 0 },
-    RS: { name: '풍화토', pat: 'DOTS', scale: 0.08, angle: 0 },
-    WR: { name: '풍화암', pat: 'ANSI31', scale: 0.06, angle: 0 },
-    SR: { name: '연암', pat: 'ANSI37', scale: 0.06, angle: 0 },
-    MR: { name: '보통암', pat: 'ANSI37', scale: 0.035, angle: 0 },
-    HR: { name: '경암', pat: 'ANSI37', scale: 0.02, angle: 0 },
-    ETC: { name: '기타', pat: 'ANSI33', scale: 0.05, angle: 0 },
-  };
-  // 퇴적층은 지층명·통일분류로 점토/실트/모래/자갈을 가른다
-  function hatchKey(L) {
-    if (L.cat.key !== 'ALLU') return L.cat.key;
-    const n = L.name || '', u = String(L.uscs || '').toUpperCase();
-    if (/자갈|사력|전석|호박돌/.test(n)) return 'GRAVEL';
-    if (/점토/.test(n)) return 'CLAY';
-    if (/실트/.test(n)) return 'SILT';
-    if (/모래/.test(n)) return 'SAND';
-    if (/^G/.test(u)) return 'GRAVEL';
-    if (/^S/.test(u)) return 'SAND';
-    if (/^(CL|CH|OH)/.test(u)) return 'CLAY';
-    if (/^(ML|MH|OL)/.test(u)) return 'SILT';
-    return 'ALLU';
-  }
+  // ── 지층 무늬. 기본은 hatch.js의 주상도 기호, 옵션 hatch에 { 기호: { pat, scale, angle } }를 주면 그 기호만 AutoCAD 해치 패턴으로 바꾼다 ──
+  const node = typeof module !== 'undefined' && module.exports;
+  const DXFLIB = node ? require('./dxf_template.js') : root.BH_DXF, HX = node ? require('./hatch.js') : root.BXHatch;
   // 패턴 선분 생성 (미리보기용): 사각형 [x0,y0,x1,y1] 안을 덮는 선 목록 {x1,y1,x2,y2,dash}
   function hatchLines(patName, scale, angle, rect) {
     const def = DXFLIB.PATTERNS[patName]; if (!def) return [];
@@ -194,13 +169,14 @@
   function sectionSymbol(h, o) {
     const u = o.unit, V = o.vex, w = o.colW * u, th = o.textH * u, E = [];
     const Y = d => -d * V * u;
-    const fill = o.fill || 'hatch', hd = o.hatch || HATCH_DEF;
+    const fill = o.fill || 'hatch', hd = o.hatch || {};
     for (const L of h.layers) {
       const x1 = -w / 2, x2 = w / 2, y1 = Y(L.bot), y2 = Y(L.top);
       if (fill !== 'hatch') E.push({ t: 'solid', l: 'BH-FILL-' + L.cat.key, x1, y1, x2, y2, aci: L.cat.aci, rgb: L.cat.rgb });
       if (fill !== 'color') {
-        const k = hatchKey(L), d = hd[k] || HATCH_DEF[k];
-        E.push({ t: 'hatch', l: 'BH-HATCH-' + L.cat.key, pts: [[x1, y1], [x2, y1], [x2, y2], [x1, y2]], pat: d.pat, scale: d.scale * u * (o.hatchMul || 1), angle: d.angle || 0, key: k, rect: [x1, y1, x2, y2] });
+        const k = HX.keyOf(L, o.hatchBy), d = hd[k];
+        if (!d) E.push(...HX.draw(k, x1, y2, w, y2 - y1, 'BH-HATCH-' + L.cat.key));
+        else E.push({ t: 'hatch', l: 'BH-HATCH-' + L.cat.key, pts: [[x1, y1], [x2, y1], [x2, y2], [x1, y2]], pat: d.pat, scale: d.scale * u * (o.hatchMul || 1), angle: d.angle || 0, key: k, rect: [x1, y1, x2, y2] });
       }
     }
     for (const L of h.layers) {
@@ -264,6 +240,9 @@
     } else if (e.t === 'poly') {
       head('LWPOLYLINE', 'AcDbPolyline'); g(90, e.pts.length); g(70, e.closed ? 1 : 0);
       for (const [x, y, b] of e.pts) { g(10, f(x + dx)); g(20, f(y + dy)); if (b) g(42, String(b)); }
+    } else if (e.t === 'dot') {                                  // 채운 점 = 폭이 있는 폴리선 두 반원(도넛)
+      head('LWPOLYLINE', 'AcDbPolyline'); g(90, 2); g(70, 1); g(43, f(e.r));
+      for (const k of [-1, 1]) { g(10, f(e.x + dx + k * e.r / 2)); g(20, f(e.y + dy)); g(42, '1'); }
     } else if (e.t === 'insert') {
       head('INSERT', 'AcDbBlockReference'); g(2, enc(e.name)); P(10, e.x, e.y);
     } else if (e.t === 'text') {
@@ -327,7 +306,7 @@
     return pairs.map(([c, v]) => (c.length < 3 ? c.padStart(3, ' ') : c) + '\r\n' + v).join('\r\n') + '\r\n';
   }
 
-  const DEF = { fill: 'hatch', hatchMul: 1, unit: 1, vex: 1, colW: 1.0, textH: 0.3, planR: 0.5, showN: true, showUscs: true, depthMode: 'depth', interp: true, ground: true };
+  const DEF = { fill: 'hatch', hatchBy: 'name', hatchMul: 1, unit: 1, vex: 1, colW: 1.0, textH: 0.3, planR: 0.5, showN: true, showUscs: true, depthMode: 'depth', interp: true, ground: true };
   // 블록 이름: 공번에서 CAD 금지문자 제거
   const bname = (p, id) => p + String(id).replace(/[<>\/\\":;?*|=,`\s]/g, '_');
 
@@ -541,6 +520,6 @@
     return { tsv: out.join('\n'), found: cols.map(x => x.c.name) };
   }
 
-  const api = { projectToLine, parseLine, alignHoles, planLoose, fmtSta, HATCH_DEF, hatchKey, hatchLines, PATTERNS: DXFLIB.PATTERNS, FIELDS, guessMap, splitRaw, applyMap, fromThicknessTable, toStd, fromStd, nText, STD_VER, CATS, classify, parseTable, parseStation, parseN, build, sectionSymbol, planSymbol, sectionLayout, planLayout, sectionDXF, planDXF, dxfDoc, bname, enc, bounds, DEF };
+  const api = { projectToLine, parseLine, alignHoles, planLoose, fmtSta, hatchLines, PATTERNS: DXFLIB.PATTERNS, FIELDS, guessMap, splitRaw, applyMap, fromThicknessTable, toStd, fromStd, nText, STD_VER, CATS, classify, parseTable, parseStation, parseN, build, sectionSymbol, planSymbol, sectionLayout, planLayout, sectionDXF, planDXF, dxfDoc, bname, enc, bounds, DEF };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BH = api;
 })(this);

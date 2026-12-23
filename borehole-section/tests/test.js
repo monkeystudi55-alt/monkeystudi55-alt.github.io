@@ -24,6 +24,50 @@ chk('한가운데는 앞 측점', r.rows[0].placed[0].sta === 0 && /한가운데
 chk('시점 바깥 표시', r.rows[1].notes[0] === '측선 시점 바깥' && r.rows[1].placed[0].ahead === -4); near('시점 바깥 이격은 횡단선 기준', r.rows[1].placed[0].lat, -3);
 chk('좌표 없음', r.rows[2].reason === '좌표 없음');
 
+// 1-1. 사용자가 범위를 정하고 골라 빼기. 가로 100m 측선, 20m 횡단, 앞뒤 15m까지
+{
+  const hs = [H('a', 13, -5), H('b', 47, 8), H('c', 47, -30)], o = { offLimit: 50, aheadLimit: 15 }, at = (res, id) => res.rows.find(q => q.id === id), stas = q => q.placed.map(k => k.sta).sort((m, n) => m - n).join();
+  let q = A.assign(al, secs, hs, o);
+  chk('후보 횡단: 앞뒤 15m 안의 0·20', at(q, 'a').cand.map(k => k.sta).sort((m, n) => m - n).join() === '0,20'); chk('기본은 가장 가까운 곳만 켜짐', at(q, 'a').cand.filter(k => k.on).map(k => k.sta).join() === '20');
+  q = A.assign(al, secs, hs, { ...o, drop: new Set(['b']) });
+  chk('공을 통째로 빼기', at(q, 'b').reason === '사용자가 뺌' && !q.bySec.get(40).some(k => k.row.id === 'b') && q.bySec.get(40).some(k => k.row.id === 'c')); near('뺀 공도 측점은 계산', at(q, 'b').sta, 47);
+  q = A.assign(al, secs, hs, { ...o, pick: new Map([[A.pickKey('a', 0), true], [A.pickKey('a', 20), false], [A.pickKey('c', 40), false]]) });
+  chk('횡단을 옮겨 넣기', stas(at(q, 'a')) === '0' && at(q, 'a').notes.join().includes('0+020 횡단은 사용자가 뺌'), at(q, 'a')); chk('유일한 횡단을 빼면 제외', at(q, 'c').reason === '사용자가 뺌');
+  q = A.assign(al, secs, hs, { ...o, offLeft: 10, offRight: 20 });
+  chk('좌우 한계 따로', stas(at(q, 'b')) === '40' && /우 한계 20m/.test(at(q, 'c').reason), at(q, 'c').reason);
+  q = A.assign(al, secs, hs, { ...o, aheadLimit: 5, pick: new Map([[A.pickKey('a', 20), true]]) });
+  chk('범위를 좁히면 전에 켠 것도 빠짐', !at(q, 'a').placed.length && /앞뒤로 7\.0m/.test(at(q, 'a').reason), at(q, 'a').reason);
+}
+
+// 1-2. 지층명·통일분류 → 무늬, 무늬가 지층 칸을 벗어나지 않는지
+{
+  const G = require('../js/hatch.js'), k = (name, uscs, by) => G.keyOf({ name, uscs, cat: B.classify(name) }, by);
+  const T = [['매립층', 'SM', 'name', 'FILL'], ['매립층', 'SM', 'soil', 'SM'], ['풍화토', 'SM', 'name', 'RS'], ['풍화토', 'SM', 'soil', 'SM'], ['퇴적층', 'SM', 'name', 'SM'], ['퇴적층', '', 'name', 'ALLU'], ['실트질 모래', '', 'name', 'SM'],
+    ['모래섞인 자갈', '', 'name', 'GP'], ['모래질 점토', '', 'name', 'CL'], ['점토층(모래 섞임)', '', 'name', 'CL'], ['풍화토(실트질 모래)', '', 'name', 'RS'], ['퇴적층', 'SP-SM', 'name', 'SM'], ['퇴적층', 'CL/ML', 'name', 'CL'],
+    ['붕적층', 'GM', 'name', 'COLL'], ['퇴적 전석층', '', 'name', 'BOULDER'], ['풍화암', '', 'soil', 'WR'], ['연암층', '', 'name', 'SR'], ['보통암', '', 'name', 'MR'], ['경암', '', 'name', 'HR'], ['극경암', '', 'name', 'XR'], ['공동', '', 'name', 'ETC']];
+  for (const [n, u, by, want] of T) chk(`무늬 ${n} ${u} ${by}`, k(n, u, by) === want, k(n, u, by));
+  for (const key of Object.keys(G.SYM)) for (const h of [0.2, 1, 7.3]) {
+    const E = G.draw(key, 10, 50, 2, h * 2, 'x'), P = E.flatMap(e => e.t === 'line' ? [[e.x1, e.y1], [e.x2, e.y2]] : e.t === 'poly' ? e.pts : [[e.x - e.r, e.y - e.r], [e.x + e.r, e.y + e.r]]);
+    chk(`무늬 ${key} 칸 안에만 그림 (${h})`, P.every(([x, y]) => x > 10 - 1e-6 && x < 12 + 1e-6 && y < 50 + 1e-6 && y > 50 - h * 2 - 1e-6)); if (h > 1) chk(`무늬 ${key} 비어 있지 않음`, E.length > (key === 'ETC' ? 1 : 4));
+  }
+}
+
+// 1-3. 시추자료 읽기: 양식, 섞인 표, 병합된 칸, 고치지 않고 표시만
+{
+  const I = require('../js/input.js'), one = t => I.read([{ name: '붙여넣기', rows: I.cells(t) }]), says = (r, re) => r.issues.some(i => re.test(i.msg));
+  const a0 = one(S.STD), sig = r => JSON.stringify(r.holes.map(h => [h.id, h.x, h.y, h.el, h.gwl, h.td, h.layers.map(L => [L.top, L.bot, L.name, L.uscs]), h.spt.map(q => [q.d, q.text])]));
+  chk('표준표 7공', a0.holes.length === 7 && !a0.issues.length, a0.issues);
+  const back = I.read(I.template(a0.holes, S.PLAN)); chk('양식으로 내보내고 다시 읽으면 같음', sig(back) === sig(a0) && back.plan.length === S.PLAN.length && !back.unread.length);
+  let q = one('공번,X(북),Y(동),표고,심도,지층명,시험심도,N치\nA-1,451352,201243,66.4,1.2,매립층,1.5,9\n,,,,6.5,풍화토,3.0,50/12\nA-2,451337,201262.5,58.9,3,점토,1.0,60');
+  chk('한 표에 섞여 있고 공번이 비어도 읽음', q.holes.length === 2 && q.holes[0].layers.length === 2 && q.holes[0].spt[1].text === '50/12' && q.holes[0].x === 201243 && q.holes[0].td === 6.5, q.holes[0]);
+  chk('점토 N값 60 표시, 값은 그대로', says(q, /점토층인데 N값이 60/) && q.holes[1].spt[0].blows === 60, q.issues);
+  q = one('공번\tX\tY\t지반고\nB-1\t1,000.5\t2,000\tEL.35.2\nB-2\t1010\t\t36\n\n공번\t하단심도\t지층명\nB-1\t5.0\t풍화토\nB-1\t3.0\t풍화암\nB-2\t2\t공동\n\n공번\t심도\tN값\nB-1\t1.5\t18537');
+  chk('천 단위 쉼표와 EL. 표기', q.holes[0].x === 1000.5 && q.holes[0].el === 35.2); chk('깊이 역전은 고치지 않고 그리지 않음', /거꾸로/.test(q.holes[0].bad) && q.holes[0].layers[1].bot === 3); chk('좌표 누락', /좌표가 없어/.test(q.holes[1].bad));
+  chk('모르는 지층명', says(q, /"공동"을 분류하지 못해/)); chk('날짜로 바뀐 N값', says(q, /날짜 숫자/));
+  q = one('공번,두께,지층명\nC-1,2.5,매립층\nC-1,3,풍화토'); chk('두께로 적은 지층', q.holes[0].layers[1].top === 2.5 && q.holes[0].layers[1].bot === 5.5);
+  q = I.readPlan('측점\t계획고\n0+000\t62.00\n0+020 61.7\nSTA.0+040, 61.4\n60 1,061.1'); chk('계획고 붙여넣기', q.rows.join('|') === '0,62|20,61.7|40,61.4|60,1061.1', q.rows);
+}
+
 // 2. 곡선: 원점 중심 R=100, 동쪽 끝에서 반시계 90° (좌곡선). 길이 157.08
 al = A.makeAlignment([[100, 0, Math.tan(Math.PI / 8)], [0, 100]]);
 near('호 길이', al.length, 50 * Math.PI); near('호 중심', Math.hypot(al.segs[0].cx, al.segs[0].cy), 0); near('반지름', al.segs[0].r, 100);
@@ -102,6 +146,9 @@ chk('모든 공이 결과표에 있음', holes.holes.every(h => X.resultCSV(L).i
 const out = path.join(__dirname, '..', 'sample', 'out'); fs.mkdirSync(out, { recursive: true });
 const w = (n, s) => fs.writeFileSync(path.join(out, n), s);
 w('횡단_계획고기준.dxf', X.sectionsDXF(L)); w('횡단_기준EL.dxf', X.sectionsDXF(L2)); w('횡단_mm_수직2배.dxf', X.sectionsDXF(L3)); w('평면확인.dxf', X.planDXF(al, L, all)); w('투영결과.csv', X.resultCSV(L));
+{ const R = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(R, f), 'utf8'), off = rd('offline.html');
+  chk('오프라인 파일이 최신 (python3 tools/build.py)', ['align', 'app', 'borehole', 'dxf_template', 'hatch', 'input', 'section', 'zip'].every(f => off.includes(rd(`js/${f}.js`))) && off.includes(rd('style.css')));
+  chk('외부 통신 차단 규칙', [rd('index.html'), off].every(h => h.includes("connect-src 'none'") && h.includes("default-src 'none'") && !/<(script|link|img)[^>]+(src|href)="https?:(?!\/\/tools\.geoenghub\.com\/borehole-section\/")/.test(h))); }
 chk('DXF는 ASCII만', !/[^\x00-\x7f]/.test(X.sectionsDXF(L)));
 console.log(X.resultCSV(L));
 console.log(`${ok} 통과, ${bad} 실패`); process.exit(bad ? 1 : 0);

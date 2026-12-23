@@ -112,30 +112,40 @@
   // 시추공 → 횡단 배정
   // opt: { offLimit 좌우 이격 한계, aheadLimit 앞뒤 거리 한계, mode 'nearest' | 'all' }
   //  nearest = 시추공 측점에서 가장 가까운 횡단 한 곳 / all = 앞뒤 거리 한계 안에 드는 횡단 모두
+  // 사용자가 고른 것은 opt.drop(통째로 뺄 공번 Set)과 opt.pick(Map: pickKey → true 넣기 / false 빼기)으로 받는다.
+  // pick이 없는 칸은 규칙(mode)대로 정한다. 좌우 한계는 offLeft·offRight로 따로 줄 수 있고, 없으면 offLimit을 쓴다.
+  const pickKey = (id, sta) => id + '|' + Math.round(sta * 1000);
   function assign(al, secs, holes, opt) {
-    const offL = opt.offLimit > 0 ? opt.offLimit : Infinity, ahL = opt.aheadLimit >= 0 ? opt.aheadLimit : Infinity;
+    const lim = v => v > 0 ? v : Infinity, offL = lim(opt.offLeft != null ? opt.offLeft : opt.offLimit), offR = lim(opt.offRight != null ? opt.offRight : opt.offLimit);
+    const ahL = opt.aheadLimit >= 0 ? opt.aheadLimit : Infinity, drop = opt.drop || new Set(), pick = opt.pick || new Map();
     const rows = [], bySec = new Map(secs.map(s => [s.sta, []]));
     for (const h of holes) {
-      const row = { id: h.id, hole: h, placed: [], reason: null, notes: [] }; rows.push(row);
+      const row = { id: h.id, hole: h, placed: [], cand: [], dropped: drop.has(h.id), reason: null, notes: [] }; rows.push(row);
       if (!isFinite(h.x) || !isFinite(h.y)) { row.reason = '좌표 없음'; continue; }
       const p = project(al, h.x, h.y); Object.assign(row, { sta: p.sta, off: p.off, dist: p.dist, foot: [p.fx, p.fy], outside: p.outside });
       if (p.outside) row.notes.push(p.outside === 'start' ? '측선 시점 바깥' : '측선 종점 바깥');
       if (p.alt) row.notes.push(`다른 구간(측점 ${fmtSta(p.alt.sta)}, ${p.alt.dist.toFixed(1)}m)과 거리가 비슷함`);
-      if (p.dist > offL + 1e-9) { row.reason = `중심선에서 ${p.dist.toFixed(1)}m (한계 ${offL}m)`; continue; }
+      const L = p.off < 0 ? offL : offR;
+      if (p.dist > L + 1e-9) { row.reason = `중심선에서 ${p.dist.toFixed(1)}m (${offL === offR ? '' : p.off < 0 ? '좌 ' : '우 '}한계 ${L}m)`; continue; }
       const c = secs.map(s => ({ s, ds: Math.abs(s.sta - p.sta), ...toSection(s, h.x, h.y) })).sort((a, b) => a.ds - b.ds || a.s.sta - b.s.sta);
       if (!c.length) { row.reason = '횡단 측점 없음'; continue; }
       // 멀리 떨어진 횡단면의 연장선이 우연히 지나가는 경우를 막기 위해 측점 차이도 3배까지만 본다
-      const near = opt.mode === 'all' ? c.filter(k => k.ds <= 3 * ahL + 1e-9) : c.slice(0, 1);
-      const ok = near.filter(k => Math.abs(k.ahead) <= ahL + 1e-9);
+      const ok = c.filter((k, i) => Math.abs(k.ahead) <= ahL + 1e-9 && (i === 0 || k.ds <= 3 * ahL + 1e-9));
       if (!ok.length) { row.reason = `가장 가까운 횡단 ${fmtSta(c[0].s.sta)}에서 앞뒤로 ${Math.abs(c[0].ahead).toFixed(1)}m (한계 ${ahL}m)`; continue; }
+      row.cand = ok.map(k => {
+        const auto = opt.mode === 'all' || k === c[0], u = pick.get(pickKey(h.id, k.s.sta));
+        return { sta: k.s.sta, lat: k.lat, ahead: k.ahead, auto, on: u === undefined ? auto : u };
+      });
+      if (row.dropped) { row.reason = '사용자가 뺌'; continue; }
+      const on = row.cand.filter(k => k.on);
+      if (!on.length) { row.reason = row.cand.some(k => k.auto) ? '사용자가 뺌' : `가장 가까운 횡단 ${fmtSta(c[0].s.sta)}에서 앞뒤로 ${Math.abs(c[0].ahead).toFixed(1)}m (한계 ${ahL}m)`; continue; }
       if (opt.mode !== 'all' && c[1] && Math.abs(c[1].ds - c[0].ds) < 1e-6) row.notes.push(`${fmtSta(c[0].s.sta)}와 ${fmtSta(c[1].s.sta)}의 한가운데라 앞 측점에 넣음`);
-      for (const k of ok) { const o = { sta: k.s.sta, lat: k.lat, ahead: k.ahead, row }; row.placed.push(o); bySec.get(k.s.sta).push(o); }
+      for (const k of row.cand) if (k.on !== k.auto) row.notes.push(`${fmtSta(k.sta)} 횡단은 사용자가 ${k.on ? '넣음' : '뺌'}`);
+      for (const k of on) { const o = { sta: k.sta, lat: k.lat, ahead: k.ahead, row }; row.placed.push(o); bySec.get(k.sta).push(o); }
     }
     for (const v of bySec.values()) v.sort((a, b) => a.lat - b.lat);
     return { rows, bySec };
   }
-
-  // X·Y를 바꿔 읽었을 때 측선에 훨씬 가까우면 뒤바뀜 의심
   function checkSwap(al, holes) {
     const hs = holes.filter(h => isFinite(h.x) && isFinite(h.y)); if (!hs.length) return null;
     const med = a => { a.sort((p, q) => p - q); return a[a.length >> 1]; };
@@ -276,6 +286,6 @@
     return { rows, n, shift, spread, verdict: cov < 0 ? 'reversed' : Math.abs(shift) > 5 || spread > 5 ? 'shifted' : 'ok' };
   }
 
-  const api = { makeAlignment, reversePts, pointAt, project, stations, toSection, assign, checkSwap, fmtSta, parseSta, decodeDXF, readDXF, joinPaths, alignmentFromDXF, ptsFromText, checkStaTexts };
+  const api = { makeAlignment, reversePts, pointAt, project, stations, toSection, assign, pickKey, checkSwap, fmtSta, parseSta, decodeDXF, readDXF, joinPaths, alignmentFromDXF, ptsFromText, checkStaTexts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BXAlign = api;
 })(this);
