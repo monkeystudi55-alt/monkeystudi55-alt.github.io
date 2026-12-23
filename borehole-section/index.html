@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>시추공 횡단 투영 | 주상도를 횡단도에 올리는 DXF</title>
+<meta name="description" content="시추공을 측선 횡단에 투영해 횡단도에 붙일 DXF로 만듭니다. 자료는 브라우저 안에서만 처리합니다.">
+<link rel="canonical" href="https://tools.geoenghub.com/borehole-section/">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="top"><div class="in"><a href="/"><b>엔지니어의 작업대</b></a><span>/</span><span>시추공 횡단 투영</span></div></div>
+<header class="hero">
+  <div class="eyebrow">측선 + 시추자료 → 횡단별 주상도 DXF</div>
+  <h1>시추공 횡단 투영</h1>
+  <p class="lead">시추공을 측선의 횡단마다 직각으로 옮겨 놓고, 횡단도에 바로 붙일 수 있는 DXF를 만듭니다. 어느 공을 끌어올지는 거리로 정하고, 필요 없는 공은 하나씩 뺍니다.</p>
+  <div class="herobar">
+    <button class="btn fill" id="demo">가상 예제로 해 보기</button>
+    <span class="note">넣은 자료는 이 브라우저를 벗어나지 않습니다. <a href="#guard">직접 확인하는 방법</a></span>
+  </div>
+</header>
+<main>
+<div class="two">
+<section class="card" id="c1">
+  <h2>1. 측선</h2>
+  <label class="drop" id="dropLine">측선만 남긴 <b>DXF</b>를 끌어 놓거나 눌러서 고르기<input type="file" id="fileLine" accept=".dxf"></label>
+  <label class="f" style="margin-top:10px"><span>또는 꼭짓점 좌표 붙여넣기 (한 줄에 X Y)</span><textarea id="linePts" spellcheck="false" placeholder="201200.000  451300.000&#10;201276.604  451364.279"></textarea></label>
+  <div class="row">
+    <label class="f"><span>시작 측점</span><input type="text" id="sta0" value="0+000" inputmode="text"></label>
+    <label class="f"><span>횡단 간격(m)</span><input type="text" id="interval" inputmode="decimal"></label>
+    <label class="f"><span>추가 측점</span><input type="text" id="extra" placeholder="0+053.5, 0+112"></label>
+  </div>
+  <div id="lineOut" aria-live="polite"></div>
+</section>
+<section class="card" id="c2">
+  <h2>2. 시추자료</h2>
+  <label class="drop" id="dropHole"><b>엑셀(xlsx)·CSV</b>를 끌어 놓거나 눌러서 고르기<input type="file" id="fileHole" accept=".xlsx,.csv,.txt,.tsv" multiple></label>
+  <label class="f" style="margin-top:10px"><span>또는 엑셀 표를 그대로 붙여넣기 (머리글 줄 포함, 여러 표를 이어 붙여도 됩니다)</span><textarea id="holeText" spellcheck="false" placeholder="공번  X  Y  지반고&#10;공번  하단심도  지층명  통일분류&#10;공번  심도  N값"></textarea></label>
+  <div class="bar"><button class="btn sm" id="tplBlank">빈 양식 받기(xlsx)</button><button class="btn sm" id="tplDemo">예제로 채운 양식 받기</button></div>
+  <div id="holeOut" aria-live="polite"></div>
+  <details id="planCard"><summary>계획고 넣기 (선택)</summary>
+    <p class="note">넣은 횡단은 계획고 점이 붙이는 기준점이 됩니다. 넣지 않은 횡단은 기준 EL 수평선에 맞춰 붙입니다.</p>
+    <textarea id="planText" spellcheck="false" placeholder="0+000  62.00&#10;0+020  61.70"></textarea>
+    <div id="planOut"></div>
+  </details>
+</section>
+</div>
+
+<section class="card" id="c3" hidden>
+  <h2>3. 끌어올 시추공 고르기 <small id="pickSum"></small></h2>
+  <div class="row">
+    <label class="f"><span>중심선에서 왼쪽(m)</span><input type="text" id="offL" inputmode="decimal"></label>
+    <label class="f"><span>중심선에서 오른쪽(m)</span><input type="text" id="offR" inputmode="decimal"></label>
+    <label class="f"><span>횡단 앞뒤로(m)</span><input type="text" id="ahead" inputmode="decimal"></label>
+    <label class="f" style="grid-column:span 2"><span>한 공이 여러 횡단의 범위에 들 때</span><select id="mode"><option value="nearest">가장 가까운 횡단에만</option><option value="all">범위 안 모든 횡단에</option></select></label>
+  </div>
+  <div class="svgbox" id="planBox"></div>
+  <div class="legend"><span><i class="on"></i>넣음</span><span><i></i>범위 안이지만 뺌</span><span><i class="far"></i>범위 밖</span><span>점선: 끌어온 자취</span></div>
+  <div class="bar">
+    <button class="btn sm" id="boxMode" aria-pressed="false">평면도에서 끌어서 고르기</button>
+    <button class="btn sm" id="allOn">범위 안 모두 넣기</button>
+    <button class="btn sm" id="allOff">모두 빼기</button>
+  </div>
+  <div class="pickbar" id="boxBar" hidden></div>
+  <p class="note">평면도의 시추공을 누르면 넣고 빼기가 바뀝니다. 아래 표에서는 횡단마다 따로 바꿀 수 있습니다.</p>
+  <div class="list" id="holeList"></div>
+  <details id="farBox"><summary></summary><div class="list" id="farList"></div></details>
+</section>
+
+<section class="card" id="c4" hidden>
+  <h2>4. 횡단 확인과 내보내기 <small id="secSum"></small></h2>
+  <div class="chips" id="secChips"></div>
+  <div class="svgbox"><div class="scroll" id="secBox"></div><div class="zoom"><button id="szOut" aria-label="작게">−</button><button id="szIn" aria-label="크게">+</button></div></div>
+  <div class="chips" id="secHoles" style="margin-top:8px"></div>
+  <div class="row">
+    <label class="f"><span>출력 축척 1:</span><input type="text" id="scale" inputmode="numeric"></label>
+    <label class="f"><span>수직 과장</span><input type="text" id="vex" inputmode="decimal"></label>
+    <label class="f"><span>도면 단위</span><select id="unit"><option value="1">m</option><option value="1000">mm</option></select></label>
+    <label class="f"><span>기준 EL (비우면 자동)</span><input type="text" id="baseEl" inputmode="decimal"></label>
+    <label class="f"><span>지층 무늬</span><select id="hatchBy"><option value="name">지층명 우선</option><option value="soil">통일분류 우선(시추주상도 방식)</option></select></label>
+  </div>
+  <div class="bar"><label><input type="checkbox" id="showN"> N값 표시</label><label><input type="checkbox" id="showUscs"> 통일분류 표시</label></div>
+  <details><summary>지층 무늬표 보기</summary><p class="note">한국건설기술연구원 표준 기호(2000)와 공개된 LH·한국토지공사 시추주상도를 보고 그렸습니다.</p><div class="sym" id="sym"></div></details>
+  <div id="outWarn"></div>
+  <div class="bar"><button class="btn fill" id="dlSec">횡단 DXF 받기</button><button class="btn" id="dlPlan">평면 확인 DXF</button><button class="btn" id="dlCsv">투영 결과표 CSV</button></div>
+  <p class="note">DXF 안에는 횡단마다 블록이 하나씩 있습니다. 블록 삽입점이 붙이는 기준점(계획고 점 또는 기준 EL 점)이라, 내 횡단도의 그 점에 맞춰 붙이면 됩니다. EL 눈금이 도면과 맞는지 확인한 뒤 BX-EL 도면층을 끄세요.</p>
+</section>
+
+<section class="card" id="guard">
+  <h2>자료 보호</h2>
+  <p>이 페이지에는 자료를 받는 서버가 없습니다. 브라우저에도 "이 페이지는 바깥과 통신 금지"라는 규칙(콘텐츠 보안 정책)을 걸어 두어, 코드에 실수가 있어도 브라우저가 전송을 막습니다.</p>
+  <div class="guard">
+    <div>페이지가 열린 뒤 나간 요청<b id="gReq">0건</b><span class="note">브라우저의 통신 기록을 그대로 셉니다</span></div>
+    <div>인터넷 연결<b id="gNet"></b><span class="note">지금 끊어도 그대로 작동합니다</span></div>
+    <div>전송 시험<b id="gTest">아직 안 함</b><button class="btn sm" id="gBtn">일부러 보내 보기</button></div>
+  </div>
+  <ul class="tight note" id="gList"></ul>
+  <p><b>가장 확실한 방법.</b> <a id="offline" href="offline.html" download="시추공_횡단투영_오프라인.html">오프라인 파일</a>을 받아 인터넷을 끊고 여세요. 파일 하나로 모든 기능이 됩니다.</p>
+  <p class="note">브라우저에 저장하는 것은 축척, 간격, 거리 한계 같은 설정뿐입니다. 시추자료와 측선, 고른 내용은 저장하지 않으므로 창을 닫으면 사라집니다. <button class="btn sm" id="resetCfg">저장된 설정 지우기</button></p>
+</section>
+</main>
+<footer>지형을 함께 옮기지 않으므로, 앞뒤로 떨어진 시추공은 횡단 지반선보다 뜨거나 묻혀 보일 수 있습니다. 심볼 위에 실제 측점과 끌어온 거리를 적어 둡니다. · <a href="/privacy/">개인정보처리방침</a></footer>
+<div class="toast" id="toast" role="status"></div>
+<script src="js/dxf_template.js"></script>
+<script src="js/hatch.js"></script>
+<script src="js/align.js"></script>
+<script src="js/borehole.js"></script>
+<script src="js/section.js"></script>
+<script src="js/zip.js"></script>
+<script src="js/input.js"></script>
+<script src="sample/sample.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
