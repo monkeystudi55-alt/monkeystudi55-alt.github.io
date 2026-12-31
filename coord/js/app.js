@@ -686,7 +686,7 @@
     ['sName', 'sX', 'sY', 'eX', 'eY'].forEach(function (id) { $(id).value = ''; });
     $('sX').focus(); later();
   };
-  $('sEx').onclick = function () { $('sName').value = '깎기 1 (예시)'; $('sX').value = '408479.17'; $('sY').value = '222400.71'; $('eX').value = '408600.52'; $('eY').value = '222554.94'; later(); };
+  $('sEx').onclick = function () { $('sName').value = '깎기 1 (예시)'; $('sX').value = '343410.17'; $('sY').value = '281334.71'; $('eX').value = '343531.52'; $('eY').value = '281488.94'; later(); };
   $('bAdd').onclick = function () {
     var x = $('bX').value.trim(), y = $('bY').value.trim();
     if (!x || !y) { toast('X와 Y를 모두 넣으세요.'); return; }
@@ -694,7 +694,7 @@
     $('bName').value = ''; $('bX').value = ''; $('bY').value = ''; $('bX').focus(); later();
   };
   $('bEx').onclick = function () {
-    BO = [{ name: 'BH-1', x: '408479.17', y: '222400.71' }, { name: 'BH-2', x: '408538.17', y: '222473.34' }, { name: 'BH-3', x: '408600.52', y: '222554.94' }];
+    BO = [{ name: 'BH-1', x: '343410.17', y: '281334.71' }, { name: 'BH-2', x: '343469.17', y: '281407.34' }, { name: 'BH-3', x: '343531.52', y: '281488.94' }];
     save('coord.bores', BO); later();
   };
   $('bClr').onclick = function () { BO = []; save('coord.bores', BO); later(); };
@@ -732,11 +732,11 @@
   $('run').onclick = function () { loadPlaces().then(compute); };
   $('clr').onclick = function () { $('src').value = ''; $('pname').value = ''; $('px').value = ''; $('py').value = ''; st.sel = 0; compute(); };
   $('ex1').onclick = function () {
-    $('src').value = '번호\tX\tY\nBH-1\t408,479.17\t222,400.71\nBH-2\t408,538.17\t222,473.34\nBH-3\t408,600.52\t222,554.94\nBH-4\t418,658.42\t222,631.16\nBH-5\t408,721.85\t222,701.08';
+    $('src').value = '번호\tX\tY\nBH-1\t343,410.17\t281,334.71\nBH-2\t343,469.17\t281,407.34\nBH-3\t343,531.52\t281,488.94\nBH-4\t353,589.42\t281,565.16\nBH-5\t343,652.85\t281,635.08';
     $('inCrs').value = 'auto'; $('inOrder').value = 'auto'; st.sel = 0; setMode('many');
   };
   $('ex2').onclick = function () {
-    $('src').value = '측점\t위도\t경도\nNo.0\t36°16′26.47″N\t127°14′57.52″E\nNo.1\t36-16-28.38\t127-15-00.43\nNo.2\t북위 36도 16분 30.40초\t동경 127도 15분 03.71초';
+    $('src').value = '측점\t위도\t경도\nNo.0\t35°41′04.20″N\t127°53′54.60″E\nNo.1\t35-41-06.10\t127-53-57.51\nNo.2\t북위 35도 41분 08.10초\t동경 127도 54분 00.78초';
     $('inCrs').value = 'auto'; st.sel = 0; setMode('many');
   };
   loadPlaces();
